@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import { AppNav } from "@/components/nav/app-nav";
 import { NavView } from "@/components/nav/nav-view";
+import { QueryProvider } from "@/components/query-provider";
 import { ServiceWorker } from "@/components/service-worker";
 import { RecordingBar } from "@/components/workouts/recording-bar";
 
@@ -20,7 +21,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <VerifyEmailBanner />
         </Suspense>
-        {children}
+        <QueryProvider>{children}</QueryProvider>
         {/* 記録中のワークアウトがあれば、タブの上に「記録中」のバーを出す。
             どの画面かで出し分けるので、URL が分かるまで待つ */}
         <Suspense fallback={null}>
