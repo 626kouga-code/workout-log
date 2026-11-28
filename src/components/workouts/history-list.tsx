@@ -1,8 +1,10 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { HISTORY_QUERY_KEY } from "@/client/workouts/history-query";
 import { onChangesSent, sentRecently } from "@/client/workouts/outbox";
 import { weekdayOf } from "@/lib/calendar";
 import { toJstTime, toShortDate } from "@/lib/date";
@@ -22,9 +24,6 @@ type Props = {
   /** 絞り込みに使う種目（非表示にした種目も含む） */
   exercises: ExerciseItem[];
 };
-
-/** 履歴リストのクエリのキー（絞り込みの条件ごとに後ろへ付ける） */
-const HISTORY_QUERY_KEY = ["workout-history"];
 
 /** 画面を開く直前のこの時間内に送り終えていたら、念のため取り直す */
 const RECENT_SYNC_MS = 5_000;
@@ -195,24 +194,29 @@ export function HistoryList({ initialPage, exercises }: Props) {
 
 function HistoryRow({ item }: { item: HistoryItem }) {
   return (
-    <li className="rounded-xl border border-neutral-200 bg-white px-4 py-3">
-      <p className="flex items-baseline gap-2">
-        <time dateTime={item.performedOn} className="font-bold">
-          {toShortDate(item.performedOn)}（{weekdayOf(item.performedOn)}）
-        </time>
-        <span className="text-xs text-neutral-500">
-          {toJstTime(new Date(item.startedAt))}〜・{item.durationMinutes} 分
-        </span>
-      </p>
-      <p className="mt-1 truncate text-sm">
-        {item.exerciseNames.length > 0
-          ? item.exerciseNames.join("、")
-          : "種目なし"}
-      </p>
-      <p className="mt-1 text-xs text-neutral-500 tabular-nums">
-        {item.completedSetCount} セット・
-        {item.volumeKg.toLocaleString("ja-JP")} kg
-      </p>
+    <li>
+      <Link
+        href={`/workouts/${item.id}`}
+        className="block rounded-xl border border-neutral-200 bg-white px-4 py-3 hover:bg-neutral-50"
+      >
+        <p className="flex items-baseline gap-2">
+          <time dateTime={item.performedOn} className="font-bold">
+            {toShortDate(item.performedOn)}（{weekdayOf(item.performedOn)}）
+          </time>
+          <span className="text-xs text-neutral-500">
+            {toJstTime(new Date(item.startedAt))}〜・{item.durationMinutes} 分
+          </span>
+        </p>
+        <p className="mt-1 truncate text-sm">
+          {item.exerciseNames.length > 0
+            ? item.exerciseNames.join("、")
+            : "種目なし"}
+        </p>
+        <p className="mt-1 text-xs text-neutral-500 tabular-nums">
+          {item.completedSetCount} セット・
+          {item.volumeKg.toLocaleString("ja-JP")} kg
+        </p>
+      </Link>
     </li>
   );
 }

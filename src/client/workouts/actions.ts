@@ -429,3 +429,23 @@ export function removeSet(setId: string): Promise<void> {
     await enqueue(deleteChange("set", setId));
   });
 }
+
+/**
+ * 終了済みのワークアウトを、端末からだけ消す（送信待ちには積まない）。
+ * あとから編集・削除（F-14、サーバーで行う）したときに、端末に残った古い内容を表示しないために使う。
+ * 端末にないワークアウトなら何もしない。
+ */
+export function forgetLocalWorkout(workoutId: string): Promise<void> {
+  return localDb.transaction(
+    "rw",
+    [localDb.workouts, localDb.workoutExercises, localDb.sets],
+    async () => {
+      const exerciseIds = (
+        await localDb.workoutExercises.where({ workoutId }).toArray()
+      ).map((we) => we.id);
+      await localDb.sets.where("workoutExerciseId").anyOf(exerciseIds).delete();
+      await localDb.workoutExercises.bulkDelete(exerciseIds);
+      await localDb.workouts.delete(workoutId);
+    },
+  );
+}

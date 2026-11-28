@@ -4,6 +4,7 @@ import {
   addExercise,
   addSet,
   finishWorkout,
+  forgetLocalWorkout,
   moveExercise,
   nextStamp,
   removeExercise,
@@ -247,5 +248,24 @@ describe("nextStamp", () => {
   it("端末の時計が戻っても、前の値より後にする", () => {
     const future = new Date(Date.now() + 60_000).toISOString();
     expect(Date.parse(nextStamp(future))).toBe(Date.parse(future) + 1);
+  });
+});
+
+describe("forgetLocalWorkout", () => {
+  it("ワークアウトを種目・セットごと端末から消し、送信待ちには積まない", async () => {
+    const workout = await startWorkout();
+    const item = await addExercise(workout.id, BENCH);
+    await addSet(item.id);
+    const other = await addExercise(workout.id, PUSH_UP);
+    await finishWorkout(workout.id);
+    const queued = (await outbox()).length;
+
+    await forgetLocalWorkout(workout.id);
+
+    expect(await localDb.workouts.get(workout.id)).toBeUndefined();
+    expect(await localDb.workoutExercises.count()).toBe(0);
+    expect(await setsOf(item.id)).toEqual([]);
+    expect(await setsOf(other.id)).toEqual([]);
+    expect((await outbox()).length).toBe(queued);
   });
 });
