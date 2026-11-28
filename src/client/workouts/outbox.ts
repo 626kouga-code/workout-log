@@ -31,6 +31,29 @@ export function countOutbox(): Promise<number> {
  */
 export type FlushResult = "done" | "failed";
 
+// ---- 送り終えたことを知らせる（サーバーのデータで描いた画面を取り直すため。記録トップの履歴など） ----
+
+const sentListeners = new Set<() => void>();
+let lastSentAt = 0;
+
+/** 変更をサーバーに送り終えるたびに呼ばれる関数を登録する。戻り値で登録を外す */
+export function onChangesSent(listener: () => void): () => void {
+  sentListeners.add(listener);
+  return () => {
+    sentListeners.delete(listener);
+  };
+}
+
+/** 直近 withinMs ミリ秒以内に、変更をサーバーに送り終えたか */
+export function sentRecently(withinMs: number, now = Date.now()): boolean {
+  return now - lastSentAt < withinMs;
+}
+
+function notifySent(): void {
+  lastSentAt = Date.now();
+  for (const listener of sentListeners) listener();
+}
+
 let running: Promise<FlushResult> | null = null;
 let requestedAgain = false;
 
@@ -100,6 +123,7 @@ async function sendAll(fetcher: Fetcher): Promise<FlushResult> {
     );
     // 1 件も消せなければ、同じものを送り続けないように止める
     if (sent.length === 0) return "failed";
+    notifySent();
   }
 }
 

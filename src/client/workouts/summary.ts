@@ -1,3 +1,8 @@
+import {
+  completedSets,
+  durationMinutes,
+  totalVolumeKg,
+} from "@/lib/workout-stats";
 import type { LocalSet, LocalWorkout } from "./local-db";
 
 export type WorkoutSummary = {
@@ -16,29 +21,10 @@ export function summarizeWorkout(
   exerciseCount: number,
   sets: LocalSet[],
 ): WorkoutSummary {
-  const completed = sets.filter((set) => set.completedAt !== null);
-  const volumeKg = completed.reduce(
-    (sum, set) =>
-      set.weightKg !== null && set.reps !== null
-        ? sum + set.weightKg * set.reps
-        : sum,
-    0,
-  );
-  const durationMinutes =
-    workout.finishedAt === null
-      ? null
-      : Math.max(
-          0,
-          Math.floor(
-            (Date.parse(workout.finishedAt) - Date.parse(workout.startedAt)) /
-              60_000,
-          ),
-        );
   return {
-    // 0.25kg 刻み × 整数回なので、小数の誤差を丸めておく
-    volumeKg: Math.round(volumeKg * 100) / 100,
-    durationMinutes,
+    volumeKg: totalVolumeKg(sets),
+    durationMinutes: durationMinutes(workout.startedAt, workout.finishedAt),
     exerciseCount,
-    completedSetCount: completed.length,
+    completedSetCount: completedSets(sets).length,
   };
 }

@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newId } from "@/lib/id";
 import type { ChangeInput } from "@/lib/validation/workout-sync";
 import { localDb } from "./local-db";
-import { countOutbox, enqueue, flushOutbox, SYNC_URL } from "./outbox";
+import {
+  countOutbox,
+  enqueue,
+  flushOutbox,
+  onChangesSent,
+  sentRecently,
+  SYNC_URL,
+} from "./outbox";
 import { acceptingFetcher, clearLocalDb } from "./test-helpers";
 
 function deleteSet(): ChangeInput {
@@ -46,6 +53,37 @@ describe("送信待ちキュー", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
+  });
+
+  it("送り終えたら、登録した関数に知らせる（送るものがなければ知らせない）", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onChangesSent(listener);
+    try {
+      await flushOutbox(acceptingFetcher());
+      expect(listener).not.toHaveBeenCalled();
+
+      await enqueue(deleteSet());
+      await flushOutbox(acceptingFetcher());
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(sentRecently(5_000)).toBe(true);
+      expect(sentRecently(5_000, Date.now() + 10_000)).toBe(false);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("送れなければ知らせない", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onChangesSent(listener);
+    try {
+      await enqueue(deleteSet());
+      await flushOutbox(async () => {
+        throw new TypeError("Failed to fetch");
+      });
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
   });
 
   it("通信できなければ、消さずに残す", async () => {
