@@ -227,7 +227,7 @@ export function SetRow({
  * 数値の入力欄。入力中は自由に打てて、欄を離れたとき（Enter でも）に値を整えて保存する。
  * 保存した値が変わると key が変わって作り直され、新しい値が表示される（±ボタンで変えたときなど）。
  */
-function NumberInput({
+export function NumberInput({
   label,
   unit,
   value,

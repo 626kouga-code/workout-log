@@ -14,6 +14,7 @@ import {
 import { checkSetForKind } from "@/lib/workout-set";
 import { db } from "@/server/db";
 import { pickWorkoutsToFinish, resolveConflict } from "./conflict";
+import { listDescendants, remember } from "./deleted-records";
 
 /** 反映済みの変更・削除の記録を覚えておく期間（docs/06_api.md） */
 export const MEMORY_DAYS = 7;
@@ -297,36 +298,6 @@ async function deleteEntity(
   return true;
 }
 
-async function listDescendants(
-  tx: Tx,
-  entity: SyncEntity,
-  id: string,
-): Promise<{ entity: SyncEntity; id: string }[]> {
-  if (entity === "set") return [];
-  const workoutExercises =
-    entity === "workout"
-      ? await tx.workoutExercise.findMany({
-          where: { workoutId: id },
-          select: { id: true },
-        })
-      : [];
-  const sets = await tx.workoutSet.findMany({
-    where: {
-      workoutExerciseId: {
-        in: entity === "workout" ? workoutExercises.map((we) => we.id) : [id],
-      },
-    },
-    select: { id: true },
-  });
-  return [
-    ...workoutExercises.map((we) => ({
-      entity: "workoutExercise" as const,
-      id: we.id,
-    })),
-    ...sets.map((set) => ({ entity: "set" as const, id: set.id })),
-  ];
-}
-
 // ---- 共通 ----
 
 /** 今ある行（持ち主と、端末で変更した時刻） */
@@ -383,19 +354,6 @@ async function isDeleted(
     select: { id: true },
   });
   return record !== null;
-}
-
-/** 削除したことを覚えておく */
-async function remember(
-  tx: Tx,
-  userId: string,
-  records: { entity: SyncEntity; id: string }[],
-  deletedAt: Date,
-): Promise<void> {
-  await tx.deletedRecord.createMany({
-    data: records.map((record) => ({ ...record, userId, deletedAt })),
-    skipDuplicates: true,
-  });
 }
 
 /** 記録中が 2 件以上あれば、新しいもの以外を終了にする（記録中は 1 件まで） */
