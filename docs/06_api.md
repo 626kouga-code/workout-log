@@ -74,7 +74,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 
 | メソッドとパス | 概要 |
 | --- | --- |
-| `GET /api/workouts/offline-data` | 記録に必要なデータをまとめて返す（本人のみ）：`exercises`（種目一覧）、`previousRecords`（種目ごとに、終了済みで最も新しいワークアウトのセット）、`routines`（#14 まで空）、`personalRecords`（#16 まで空） |
+| `GET /api/workouts/offline-data` | 記録に必要なデータをまとめて返す（本人のみ）：`exercises`（種目一覧）、`previousRecords`（種目ごとに、終了済みで最も新しいワークアウトのセット）、`routines`（メニュー。項目ごとに種目の情報と目標値を持つ）、`personalRecords`（#16 まで空） |
 | `POST /api/workouts/sync` | 変更の一覧 `{ changes: [{ changeId, entity, op, id, data?, clientUpdatedAt }] }`（200 件まで）を受け取り、送られた順に 1 つのトランザクションで反映する。応答は `{ results: [{ changeId, status, reason? }], autoFinished, personalRecords }` |
 
 - **変更の形**：`entity` は `workout`・`workoutExercise`・`set`、`op` は `upsert`（そのエンティティの**全項目**を `data` に入れて送る）と `delete` の 2 種類。開始・メモ変更・終了はワークアウトの upsert、追加・並べ替えはワークアウトの種目の upsert、入力・完了はセットの upsert になる。毎回全項目を送るので、競合したときは新しいほうを丸ごと採用するだけで済む

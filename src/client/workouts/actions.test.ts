@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { ExerciseItem } from "@/lib/exercise";
 import type { ChangeInput } from "@/lib/validation/workout-sync";
+import type { OfflineRoutine } from "@/server/routines/routine-service";
 import {
   addExercise,
   addSet,
   finishWorkout,
   forgetLocalWorkout,
+  IN_PROGRESS_MESSAGE,
   moveExercise,
   nextStamp,
   removeExercise,
   startWorkout,
+  startWorkoutFromRoutine,
   stepWeight,
   toggleComplete,
   updateSet,
@@ -72,6 +76,127 @@ describe("ワークアウトの開始・終了", () => {
       entity: "workout",
       data: { finishedAt: "2026-11-26T02:00:00.000Z" },
     });
+  });
+});
+
+describe("メニューから開始", () => {
+  const PLANK: ExerciseItem = {
+    id: "0190a000-0000-7000-8000-000000000003",
+    name: "プランク",
+    bodyPart: "ABS",
+    kind: "TIMED",
+    isPreset: true,
+    hidden: false,
+  };
+  const RUNNING: ExerciseItem = {
+    id: "0190a000-0000-7000-8000-000000000004",
+    name: "ランニング",
+    bodyPart: "CARDIO",
+    kind: "CARDIO",
+    isPreset: true,
+    hidden: false,
+  };
+  const routine: OfflineRoutine = {
+    id: "0190a000-0000-7000-8000-0000000000aa",
+    name: "全身",
+    items: [
+      {
+        exercise: BENCH,
+        targetSets: 3,
+        targetReps: 10,
+        targetWeightKg: 60,
+        restSeconds: 120,
+      },
+      {
+        exercise: PLANK,
+        targetSets: 2,
+        targetReps: null,
+        targetWeightKg: 5,
+        restSeconds: 30,
+      },
+      {
+        exercise: RUNNING,
+        targetSets: 1,
+        // 古いデータで種別に合わない値が残っていても、使える項目だけを入れる
+        targetReps: 10,
+        targetWeightKg: 10,
+        restSeconds: 90,
+      },
+    ],
+  };
+
+  it("メニューの順に種目を入れ、目標セット数の分だけ目標値のセットを作る", async () => {
+    const now = new Date("2026-11-25T15:30:00Z");
+    const workout = await startWorkoutFromRoutine(routine, now);
+    expect(workout).toMatchObject({
+      performedOn: "2026-11-26",
+      startedAt: now.toISOString(),
+      finishedAt: null,
+    });
+
+    const items = (
+      await localDb.workoutExercises
+        .where("workoutId")
+        .equals(workout.id)
+        .toArray()
+    ).sort((a, b) => a.sortOrder - b.sortOrder);
+    expect(
+      items.map((i) => [i.exerciseId, i.sortOrder, i.restSeconds]),
+    ).toEqual([
+      [BENCH.id, 0, 120],
+      [PLANK.id, 1, 30],
+      [RUNNING.id, 2, 90],
+    ]);
+
+    const values = async (id: string) =>
+      (await setsOf(id)).map((set) => [
+        set.weightKg,
+        set.reps,
+        set.durationSeconds,
+        set.distanceM,
+        set.completedAt,
+      ]);
+    expect(await values(items[0].id)).toEqual([
+      [60, 10, null, null, null],
+      [60, 10, null, null, null],
+      [60, 10, null, null, null],
+    ]);
+    // 時間の種目は回数なし（加重だけ）、有酸素は重量も回数もなし
+    expect(await values(items[1].id)).toEqual([
+      [5, null, null, null, null],
+      [5, null, null, null, null],
+    ]);
+    expect(await values(items[2].id)).toEqual([[null, null, null, null, null]]);
+  });
+
+  it("ワークアウト・種目・セットを、親から順に送信待ちに積む", async () => {
+    await startWorkoutFromRoutine(routine);
+    expect((await outbox()).map((change) => change.entity)).toEqual([
+      "workout",
+      "workoutExercise",
+      "workoutExercise",
+      "workoutExercise",
+      "set",
+      "set",
+      "set",
+      "set",
+      "set",
+      "set",
+    ]);
+  });
+
+  it("メニューの種目を端末の種目にも入れる（記録画面で名前を出すため）", async () => {
+    await startWorkoutFromRoutine(routine);
+    expect(await localDb.exercises.get(RUNNING.id)).toEqual(RUNNING);
+  });
+
+  it("記録中のものがあれば、作らずにエラーにする", async () => {
+    await startWorkout();
+    await expect(startWorkoutFromRoutine(routine)).rejects.toThrow(
+      IN_PROGRESS_MESSAGE,
+    );
+    expect(await localDb.workouts.count()).toBe(1);
+    expect(await localDb.workoutExercises.count()).toBe(0);
   });
 });
 

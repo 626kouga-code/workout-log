@@ -1,11 +1,16 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/errors";
-import { EXERCISE_KIND_LABELS, type ExerciseKind } from "@/lib/exercise";
+import {
+  EXERCISE_KIND_LABELS,
+  type ExerciseItem,
+  type ExerciseKind,
+} from "@/lib/exercise";
 import { newId } from "@/lib/id";
 import type { RoutineData } from "@/lib/validation/routine";
 import { SET_RULES } from "@/lib/workout-set";
 import { db } from "@/server/db";
+import { toItem } from "@/server/exercises/exercise-service";
 
 /**
  * メニューの一覧・作成・更新・削除（F-20、S-15・S-16）。
@@ -14,14 +19,6 @@ import { db } from "@/server/db";
  */
 
 const ROUTINE_NOT_FOUND = "メニューが見つかりませんでした";
-
-export type RoutineSummary = {
-  id: string;
-  name: string;
-  itemCount: number;
-  /** ISO 8601 */
-  updatedAt: string;
-};
 
 export type RoutineDetailItem = {
   exerciseId: string;
@@ -39,23 +36,64 @@ export type RoutineDetail = {
   items: RoutineDetailItem[];
 };
 
-/** 本人のメニュー（更新の新しい順） */
-export async function listRoutines(userId: string): Promise<RoutineSummary[]> {
+/**
+ * メニューから開始するためのデータ（F-21）。端末にも保存して、圏外でも開始できるようにする。
+ * 種目は情報を丸ごと持たせる（非表示にした種目でも、記録画面で名前と種別が分かるように）。
+ */
+export type OfflineRoutine = {
+  id: string;
+  name: string;
+  items: {
+    exercise: ExerciseItem;
+    targetSets: number;
+    targetReps: number | null;
+    targetWeightKg: number | null;
+    restSeconds: number;
+  }[];
+};
+
+/** 本人のメニューを、項目つき・並び順どおりに（更新の新しい順）。一覧（S-15）と端末用データで使う */
+export async function listRoutineDetails(
+  userId: string,
+): Promise<OfflineRoutine[]> {
   const rows = await db.routine.findMany({
     where: { userId },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
       name: true,
-      updatedAt: true,
-      _count: { select: { items: true } },
+      items: {
+        orderBy: { sortOrder: "asc" },
+        select: {
+          targetSets: true,
+          targetReps: true,
+          targetWeightKg: true,
+          restSeconds: true,
+          exercise: {
+            select: {
+              id: true,
+              userId: true,
+              name: true,
+              bodyPart: true,
+              kind: true,
+              hiddenAt: true,
+            },
+          },
+        },
+      },
     },
   });
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    itemCount: row._count.items,
-    updatedAt: row.updatedAt.toISOString(),
+    items: row.items.map((item) => ({
+      exercise: toItem(item.exercise),
+      targetSets: item.targetSets,
+      targetReps: item.targetReps,
+      targetWeightKg:
+        item.targetWeightKg === null ? null : Number(item.targetWeightKg),
+      restSeconds: item.restSeconds,
+    })),
   }));
 }
 

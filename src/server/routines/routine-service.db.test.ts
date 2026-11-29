@@ -9,11 +9,12 @@ import {
   hideExercise,
 } from "@/server/exercises/exercise-service";
 import { PRESET_EXERCISES } from "@/server/exercises/presets";
+import { getOfflineData } from "@/server/workouts/offline-data";
 import {
   createRoutine,
   deleteRoutine,
   getRoutine,
-  listRoutines,
+  listRoutineDetails,
   updateRoutine,
 } from "./routine-service";
 
@@ -148,7 +149,7 @@ describe("作成・取得", () => {
     );
   });
 
-  it("一覧は本人のものだけを、更新の新しい順に、種目数つきで返す", async () => {
+  it("一覧は本人のものだけを、更新の新しい順に返す", async () => {
     const first = await createRoutine(me, chestDay());
     const second = await createRoutine(me, {
       name: "背中の日",
@@ -161,10 +162,64 @@ describe("作成・取得", () => {
     // 最初のメニューを更新すると先頭に来る
     await updateRoutine(me, first, chestDay());
 
-    expect(await listRoutines(me)).toEqual([
-      expect.objectContaining({ id: first, name: "胸の日", itemCount: 2 }),
-      expect.objectContaining({ id: second, name: "背中の日", itemCount: 1 }),
+    expect(
+      (await listRoutineDetails(me)).map((r) => [r.id, r.name, r.items.length]),
+    ).toEqual([
+      [first, "胸の日", 2],
+      [second, "背中の日", 1],
     ]);
+  });
+
+  it("一覧の項目は、並び順どおりに種目の情報と目標値を持つ（非表示の種目も）", async () => {
+    const mine = await createExercise(me, {
+      name: "フロントスクワット",
+      bodyPart: "LEGS",
+      kind: "WEIGHT",
+    });
+    await hideExercise(me, mine.id);
+    const id = await createRoutine(me, {
+      name: "脚",
+      items: [
+        item(mine.id, { targetWeightKg: 40 }),
+        item(PLANK, {
+          targetReps: null,
+          targetWeightKg: null,
+          restSeconds: 30,
+        }),
+      ],
+    });
+    const [routine] = await listRoutineDetails(me);
+    expect(routine).toEqual({
+      id,
+      name: "脚",
+      items: [
+        {
+          exercise: {
+            id: mine.id,
+            name: "フロントスクワット",
+            bodyPart: "LEGS",
+            kind: "WEIGHT",
+            isPreset: false,
+            hidden: true,
+          },
+          targetSets: 3,
+          targetReps: 10,
+          targetWeightKg: 40,
+          restSeconds: 90,
+        },
+        {
+          exercise: expect.objectContaining({
+            id: PLANK,
+            kind: "TIMED",
+            isPreset: true,
+          }),
+          targetSets: 3,
+          targetReps: null,
+          targetWeightKg: null,
+          restSeconds: 30,
+        },
+      ],
+    });
   });
 });
 
@@ -310,5 +365,19 @@ describe("他人のメニューには、どの操作も NOT_FOUND（存在を知
     ]) {
       expect((await catchAppError(operation())).code).toBe("NOT_FOUND");
     }
+  });
+});
+
+describe("端末用データ（GET /api/workouts/offline-data）", () => {
+  it("本人のメニューを項目つきで含める", async () => {
+    const id = await createRoutine(me, chestDay());
+    await createRoutine(other, chestDay());
+    const { routines } = await getOfflineData(me);
+    expect(routines).toHaveLength(1);
+    expect(routines[0]).toMatchObject({ id, name: "胸の日" });
+    expect(routines[0].items.map((i) => i.exercise.name)).toEqual([
+      "ベンチプレス",
+      "腕立て伏せ",
+    ]);
   });
 });

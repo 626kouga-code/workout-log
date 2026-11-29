@@ -7,7 +7,7 @@ export const OFFLINE_DATA_URL = "/api/workouts/offline-data";
 const defaultFetcher: Fetcher = (input, init) => fetch(input, init);
 
 /**
- * 記録に使うデータ（種目・前回の記録）をサーバーから取り直し、端末に保存する。
+ * 記録に使うデータ（種目・前回の記録・メニュー）をサーバーから取り直し、端末に保存する。
  * 記録トップ・記録画面を開いたときと、ワークアウトの終了後に呼ぶ。
  * 取れなかったら（圏外など）、端末に残っている前回の分をそのまま使う。
  */
@@ -24,13 +24,14 @@ export async function refreshOfflineData(
   }
   await localDb.transaction(
     "rw",
-    localDb.exercises,
-    localDb.previousRecords,
+    [localDb.exercises, localDb.previousRecords, localDb.routines],
     async () => {
       await localDb.exercises.clear();
       await localDb.exercises.bulkPut(data.exercises);
       await localDb.previousRecords.clear();
       await localDb.previousRecords.bulkPut(data.previousRecords);
+      await localDb.routines.clear();
+      await localDb.routines.bulkPut(data.routines);
     },
   );
   return true;

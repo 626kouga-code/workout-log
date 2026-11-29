@@ -2,6 +2,10 @@ import "server-only";
 import type { ExerciseItem } from "@/lib/exercise";
 import { db } from "@/server/db";
 import { listExercises } from "@/server/exercises/exercise-service";
+import {
+  listRoutineDetails,
+  type OfflineRoutine,
+} from "@/server/routines/routine-service";
 
 /** 種目ごとの前回の記録（記録画面で初期値に使う。F-13） */
 export type PreviousRecord = {
@@ -20,8 +24,8 @@ export type PreviousRecord = {
 export type OfflineData = {
   exercises: ExerciseItem[];
   previousRecords: PreviousRecord[];
-  /** メニュー（#14 で返す。それまでは空） */
-  routines: unknown[];
+  /** メニュー（メニューから開始する。F-21） */
+  routines: OfflineRoutine[];
   /** 自己ベストの現在値（#16 で作る。それまでは空） */
   personalRecords: unknown[];
 };
@@ -31,11 +35,12 @@ export type OfflineData = {
  * 記録トップを開いたときと、ワークアウトの終了後に取り直す。
  */
 export async function getOfflineData(userId: string): Promise<OfflineData> {
-  const [exercises, previousRecords] = await Promise.all([
+  const [exercises, previousRecords, routines] = await Promise.all([
     listExercises(userId),
     getPreviousRecords(userId),
+    listRoutineDetails(userId),
   ]);
-  return { exercises, previousRecords, routines: [], personalRecords: [] };
+  return { exercises, previousRecords, routines, personalRecords: [] };
 }
 
 /**
