@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import { clearOfflinePages } from "@/client/offline-cache";
+import { clearTimer } from "@/client/timer/timer-store";
 import type { ExerciseItem } from "@/lib/exercise";
 import type { ChangeInput } from "@/lib/validation/workout-sync";
 import type { SetFields } from "@/lib/workout-set";
@@ -101,7 +102,7 @@ export async function ensureOwner(userId: string): Promise<void> {
 }
 
 /**
- * 端末に保存した記録のデータ（IndexedDB）と、保存した記録画面を消す（ログアウト時。docs/06）。
+ * 端末に保存した記録のデータ（IndexedDB）・保存した記録画面・タイマーを消す（ログアウト時。docs/06）。
  * 送信待ちも消えるので、呼ぶ前に送っておくこと。
  */
 export async function clearLocalData(): Promise<void> {
@@ -109,4 +110,5 @@ export async function clearLocalData(): Promise<void> {
     await Promise.all(localDb.tables.map((table) => table.clear()));
   });
   await clearOfflinePages();
+  clearTimer();
 }
