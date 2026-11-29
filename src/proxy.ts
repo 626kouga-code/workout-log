@@ -5,6 +5,7 @@ import { SESSION_COOKIE } from "@/server/auth/cookie-name";
 const MEMBER_PATHS = [
   "/workouts",
   "/exercises",
+  "/routines",
   "/progress",
   "/notifications",
   "/profile",
