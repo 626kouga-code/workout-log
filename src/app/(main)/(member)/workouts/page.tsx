@@ -46,6 +46,9 @@ export default function WorkoutsPage({ searchParams }: PageProps<"/workouts">) {
         <Link href="/routines" className="text-sm text-blue-600 underline">
           メニュー
         </Link>
+        <Link href="/timer" className="text-sm text-blue-600 underline">
+          タイマー
+        </Link>
         <Link href="/exercises" className="text-sm text-blue-600 underline">
           種目の管理
         </Link>

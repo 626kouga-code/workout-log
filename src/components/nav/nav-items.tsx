@@ -84,7 +84,7 @@ export function isActive(href: string, pathname: string | null): boolean {
   );
 }
 
-/** タブとは別のパスだが、そのタブの中として扱う画面（記録トップから開く種目・メニュー） */
+/** タブとは別のパスだが、そのタブの中として扱う画面（記録トップから開く種目・メニュー・タイマー） */
 const SUB_SECTIONS: Record<string, string[]> = {
-  "/workouts": ["/exercises", "/routines"],
+  "/workouts": ["/exercises", "/routines", "/timer"],
 };

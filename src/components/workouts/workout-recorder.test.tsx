@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearTimer, getTimer } from "@/client/timer/timer-store";
 import { addExercise, startWorkout } from "@/client/workouts/actions";
 import { localDb } from "@/client/workouts/local-db";
 import { OFFLINE_DATA_URL } from "@/client/workouts/offline-data";
@@ -39,6 +40,7 @@ const previous: PreviousRecord = {
 
 beforeEach(async () => {
   await clearLocalDb();
+  clearTimer();
   // サーバーの代わり：種目と前回の記録を返し、送られた変更はすべて受け付ける
   const sync = acceptingFetcher();
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
@@ -144,6 +146,40 @@ describe("記録画面", () => {
     expect(await card.findByRole("alert")).toHaveTextContent(
       "完了にするには回数を入れてください",
     );
+  });
+
+  it("セットを完了にすると、その種目の休憩秒数で休憩タイマーが始まる", async () => {
+    const card = await openRecorder();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "1セット目を完了" }));
+
+    const timer = await screen.findByRole("timer", { name: "休憩タイマー" });
+    expect(timer).toHaveTextContent("休憩（ベンチプレス）");
+    expect(timer).toHaveTextContent("1:30");
+    expect(getTimer()?.totalSeconds).toBe(90);
+
+    // 完了を取り消しても、タイマーは始め直さない
+    fireEvent.click(screen.getByRole("button", { name: "スキップ" }));
+    fireEvent.click(card.getByRole("button", { name: "1セット目を完了" }));
+    await waitFor(() => {
+      expect(
+        card.getByRole("button", { name: "1セット目を完了" }),
+      ).toHaveAttribute("aria-pressed", "false");
+    });
+    expect(getTimer()).toBeNull();
+  });
+
+  it("完了にできなかったときは、タイマーを始めない", async () => {
+    const card = await openRecorder();
+    const reps = input(card, 1, "回数");
+    fireEvent.change(reps, { target: { value: "" } });
+    fireEvent.blur(reps);
+    await waitFor(() => {
+      expect(input(card, 1, "回数")).toHaveValue("");
+    });
+    fireEvent.click(card.getByRole("button", { name: "1セット目を完了" }));
+    await card.findByRole("alert");
+    expect(getTimer()).toBeNull();
   });
 
   it("操作したら送信待ちをサーバーへ送る", async () => {

@@ -16,6 +16,8 @@ import {
   updateNote,
   updateSet,
 } from "@/client/workouts/actions";
+import { unlockAlertSound } from "@/client/timer/alert";
+import { startTimer } from "@/client/timer/timer-store";
 import { localDb } from "@/client/workouts/local-db";
 import { refreshOfflineData } from "@/client/workouts/offline-data";
 import { flushOutbox } from "@/client/workouts/outbox";
@@ -23,6 +25,7 @@ import { useAutoSync } from "@/client/workouts/use-auto-sync";
 import { useWorkout } from "@/client/workouts/use-workout";
 import { ExercisePicker } from "@/components/exercises/exercise-picker";
 import { goTo, OfflineSafeLink } from "@/components/offline-safe-link";
+import { RestTimer } from "@/components/timer/rest-timer";
 import { toJstTime } from "@/lib/date";
 import { summaryPage } from "@/lib/offline-pages";
 import { NOTE_MAX_LENGTH } from "@/lib/validation/workout-sync";
@@ -73,8 +76,26 @@ export function WorkoutRecorder({ userId }: { userId: string }) {
   const handlers: ExerciseCardHandlers = {
     onChange: (setId, fields) => void run(() => updateSet(setId, fields)),
     onStepWeight: (setId, delta) => void run(() => stepWeight(setId, delta)),
-    onToggleComplete: async (setId) =>
-      (await run(() => toggleComplete(setId))) ?? null,
+    onToggleComplete: async (setId) => {
+      const target = view?.exercises.find((e) =>
+        e.sets.some((set) => set.id === setId),
+      );
+      const completing =
+        target?.sets.find((set) => set.id === setId)?.completedAt === null;
+      // ボタンを押したこの時に、終わったときの音を出せるようにしておく
+      if (completing) unlockAlertSound();
+      const result = await run(() => toggleComplete(setId));
+      // 完了にできたら、その種目の休憩秒数で休憩タイマーを始める（F-22）
+      if (
+        result === null &&
+        completing &&
+        target &&
+        target.item.restSeconds > 0
+      ) {
+        startTimer(target.item.restSeconds, target.exercise?.name ?? "");
+      }
+      return result ?? null;
+    },
     onRemove: (setId) => void run(() => removeSet(setId)),
     onMove: (id, direction) => void run(() => moveExercise(id, direction)),
     onRemoveExercise: (id) => void run(() => removeExercise(id)),
@@ -112,7 +133,7 @@ export function WorkoutRecorder({ userId }: { userId: string }) {
   const { workout } = view;
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-3 px-3 pt-4 pb-40">
+    <main className="mx-auto flex max-w-2xl flex-col gap-3 px-3 pt-4 pb-64">
       <header className="flex items-baseline justify-between px-1">
         <h1 className="text-xl font-bold">記録中</h1>
         <p className="text-sm text-neutral-500">
@@ -166,7 +187,8 @@ export function WorkoutRecorder({ userId }: { userId: string }) {
 
       {/* 片手で押せるよう、主なボタンは画面の下（スマホはタブバーの上）に置く */}
       <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-neutral-200 bg-white/95 px-3 py-2 backdrop-blur md:bottom-0 md:left-56">
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto flex max-w-2xl flex-col gap-2">
+          <RestTimer />
           {confirmingFinish ? (
             <div
               role="group"

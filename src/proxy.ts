@@ -6,6 +6,7 @@ const MEMBER_PATHS = [
   "/workouts",
   "/exercises",
   "/routines",
+  "/timer",
   "/progress",
   "/notifications",
   "/profile",
