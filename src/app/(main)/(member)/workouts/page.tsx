@@ -42,9 +42,14 @@ export default function WorkoutsPage({ searchParams }: PageProps<"/workouts">) {
           <HistoryLoader />
         </Suspense>
       </section>
-      <Link href="/exercises" className="text-sm text-blue-600 underline">
-        種目の管理
-      </Link>
+      <div className="flex gap-4">
+        <Link href="/routines" className="text-sm text-blue-600 underline">
+          メニュー
+        </Link>
+        <Link href="/exercises" className="text-sm text-blue-600 underline">
+          種目の管理
+        </Link>
+      </div>
     </main>
   );
 }

@@ -49,9 +49,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `hideExerciseAction` `unhideExerciseAction` | 自分の種目の非表示・再表示 |
 | | `deleteExerciseAction` | 自分の種目の削除。記録・メニューで使っている種目は削除できない（CONFLICT） |
 | ワークアウト | `updateWorkout` `deleteWorkout` | 終了済みのワークアウトの実施日・メモ・セットの修正、削除（F-14） |
-
-ワークアウトの開始から終了までの操作（記録中の操作）は、圏外でも使えるよう Server Actions にせず、[記録中のデータの同期](#記録中のデータの同期)で扱う。
-| メニュー | `createRoutine` `updateRoutine` `deleteRoutine` | メニューの作成・更新（項目をまとめて置き換える）・削除 |
+| メニュー | `createRoutineAction` `updateRoutineAction` | メニューの作成・更新（名前と項目の全体を送り、項目はまとめて置き換える。作成はメニューの ID を返す）。種目は本人の種目かプリセットに限り、目標値は種目の種別に合わせる（時間・有酸素は回数なし、有酸素は重量なし） |
+| | `deleteRoutineAction` | メニューの削除（項目も消える。これまでの記録は消えない） |
 | 体重 | `upsertBodyWeight` `deleteBodyWeight` | 体重の記録（同じ日は上書き）・削除 |
 | | `updateTargetWeight({ targetWeightKg })` | 目標体重の設定・解除（null で解除。F-42） |
 | 投稿 | `createPost({ body, imageIds, workoutId? })` | 投稿の作成。workoutId は本人の終了済みワークアウトに限る |
@@ -60,6 +59,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | コメント | `createComment({ postId, body, parentId? })` `deleteComment` | コメント・返信の作成、削除 |
 | フォロー | `follow` `unfollow` | フォロー・解除（冪等） |
 | 通知 | `markNotificationsRead` | 通知一覧を開いたときに既読にする |
+
+ワークアウトの開始から終了までの操作（記録中の操作）は、圏外でも使えるよう Server Actions にせず、[記録中のデータの同期](#記録中のデータの同期)で扱う。
 
 ## 記録中のデータの同期
 
@@ -73,7 +74,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 
 | メソッドとパス | 概要 |
 | --- | --- |
-| `GET /api/workouts/offline-data` | 記録に必要なデータをまとめて返す（本人のみ）：`exercises`（種目一覧）、`previousRecords`（種目ごとに、終了済みで最も新しいワークアウトのセット）、`routines`（#13 まで空）、`personalRecords`（#16 まで空） |
+| `GET /api/workouts/offline-data` | 記録に必要なデータをまとめて返す（本人のみ）：`exercises`（種目一覧）、`previousRecords`（種目ごとに、終了済みで最も新しいワークアウトのセット）、`routines`（#14 まで空）、`personalRecords`（#16 まで空） |
 | `POST /api/workouts/sync` | 変更の一覧 `{ changes: [{ changeId, entity, op, id, data?, clientUpdatedAt }] }`（200 件まで）を受け取り、送られた順に 1 つのトランザクションで反映する。応答は `{ results: [{ changeId, status, reason? }], autoFinished, personalRecords }` |
 
 - **変更の形**：`entity` は `workout`・`workoutExercise`・`set`、`op` は `upsert`（そのエンティティの**全項目**を `data` に入れて送る）と `delete` の 2 種類。開始・メモ変更・終了はワークアウトの upsert、追加・並べ替えはワークアウトの種目の upsert、入力・完了はセットの upsert になる。毎回全項目を送るので、競合したときは新しいほうを丸ごと採用するだけで済む

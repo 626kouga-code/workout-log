@@ -79,5 +79,12 @@ export const NAV_ITEMS: NavItem[] = [
 export function isActive(href: string, pathname: string | null): boolean {
   if (pathname === null) return false;
   if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return [href, ...(SUB_SECTIONS[href] ?? [])].some(
+    (base) => pathname === base || pathname.startsWith(`${base}/`),
+  );
 }
+
+/** タブとは別のパスだが、そのタブの中として扱う画面（記録トップから開く種目・メニュー） */
+const SUB_SECTIONS: Record<string, string[]> = {
+  "/workouts": ["/exercises", "/routines"],
+};

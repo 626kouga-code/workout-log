@@ -50,6 +50,13 @@ describe("isActive", () => {
     expect(isActive("/progress", "/progress/body")).toBe(true);
   });
 
+  it("種目の管理・メニューは「記録」タブの中として扱う", () => {
+    expect(isActive("/workouts", "/routines")).toBe(true);
+    expect(isActive("/workouts", "/routines/new")).toBe(true);
+    expect(isActive("/workouts", "/exercises")).toBe(true);
+    expect(isActive("/profile", "/routines")).toBe(false);
+  });
+
   it("名前の前方が一致するだけの別の画面は強調しない", () => {
     expect(isActive("/profile", "/profile-settings")).toBe(false);
   });

@@ -20,7 +20,7 @@ export type PreviousRecord = {
 export type OfflineData = {
   exercises: ExerciseItem[];
   previousRecords: PreviousRecord[];
-  /** メニュー（#13 で作る。それまでは空） */
+  /** メニュー（#14 で返す。それまでは空） */
   routines: unknown[];
   /** 自己ベストの現在値（#16 で作る。それまでは空） */
   personalRecords: unknown[];
