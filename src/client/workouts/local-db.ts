@@ -3,6 +3,7 @@ import { clearOfflinePages } from "@/client/offline-cache";
 import type { ExerciseItem } from "@/lib/exercise";
 import type { ChangeInput } from "@/lib/validation/workout-sync";
 import type { SetFields } from "@/lib/workout-set";
+import type { OfflineRoutine } from "@/server/routines/routine-service";
 import type { PreviousRecord } from "@/server/workouts/offline-data";
 
 /**
@@ -56,6 +57,8 @@ export class LocalDb extends Dexie {
   exercises!: EntityTable<ExerciseItem, "id">;
   /** 種目ごとの前回の記録（同上） */
   previousRecords!: EntityTable<PreviousRecord, "exerciseId">;
+  /** メニュー（同上。メニューから開始するときに使う） */
+  routines!: EntityTable<OfflineRoutine, "id">;
   outbox!: EntityTable<OutboxItem, "seq">;
   meta!: EntityTable<MetaItem, "key">;
 
@@ -70,6 +73,8 @@ export class LocalDb extends Dexie {
       outbox: "++seq",
       meta: "key",
     });
+    // #14 でメニューを追加（前の版の端末は、開いたときにテーブルが足される）
+    this.version(2).stores({ routines: "id" });
   }
 }
 

@@ -28,7 +28,8 @@ type ExerciseRow = {
   hiddenAt: Date | null;
 };
 
-function toItem(row: ExerciseRow): ExerciseItem {
+/** DB の行を、画面で使う種目の形にする（メニューの端末用データでも使う） */
+export function toItem(row: ExerciseRow): ExerciseItem {
   return {
     id: row.id,
     name: row.name,

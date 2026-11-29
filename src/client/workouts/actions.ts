@@ -8,6 +8,7 @@ import {
   type SyncEntity,
 } from "@/lib/validation/workout-sync";
 import { checkSetForKind, SET_RULES, type SetFields } from "@/lib/workout-set";
+import type { OfflineRoutine } from "@/server/routines/routine-service";
 import {
   localDb,
   type LocalSet,
@@ -173,6 +174,76 @@ export function startWorkout(now: Date = new Date()): Promise<LocalWorkout> {
     return workout;
   });
 }
+
+/**
+ * メニューから始める（F-21）。メニューの順に種目を入れ、目標セット数の分だけ、
+ * 目標の重量・回数を入れたセット（未完了）を作る。休憩秒数もメニューの値にする。
+ * 目標重量が空の項目は空のまま（前回の記録では埋めない）。
+ * 端末の中だけで作るので、圏外でも始められる。記録中のものがあれば作らずにエラーにする。
+ */
+export function startWorkoutFromRoutine(
+  routine: OfflineRoutine,
+  now: Date = new Date(),
+): Promise<LocalWorkout> {
+  return localDb.transaction("rw", tables(), async () => {
+    if (await findInProgressWorkout()) {
+      throw new Error(IN_PROGRESS_MESSAGE);
+    }
+    const stamp = nextStamp();
+    const workout: LocalWorkout = {
+      id: newId(),
+      performedOn: jstToday(now),
+      startedAt: now.toISOString(),
+      finishedAt: null,
+      note: "",
+      clientUpdatedAt: stamp,
+    };
+    const items: LocalWorkoutExercise[] = [];
+    const sets: LocalSet[] = [];
+    routine.items.forEach((target, index) => {
+      const item: LocalWorkoutExercise = {
+        id: newId(),
+        workoutId: workout.id,
+        exerciseId: target.exercise.id,
+        sortOrder: index,
+        restSeconds: target.restSeconds,
+        clientUpdatedAt: stamp,
+      };
+      items.push(item);
+      const fields = pickAllowed(target.exercise.kind, {
+        ...EMPTY_SET,
+        weightKg: target.targetWeightKg,
+        reps: target.targetReps,
+      });
+      for (let i = 0; i < target.targetSets; i++) {
+        sets.push({
+          ...fields,
+          id: newId(),
+          workoutExerciseId: item.id,
+          sortOrder: i,
+          completedAt: null,
+          clientUpdatedAt: stamp,
+        });
+      }
+    });
+    // 記録画面で名前・種別を出せるよう、メニューの種目も端末の種目に入れておく
+    await localDb.exercises.bulkPut(
+      routine.items.map((target) => target.exercise),
+    );
+    await localDb.workouts.add(workout);
+    await localDb.workoutExercises.bulkAdd(items);
+    await localDb.sets.bulkAdd(sets);
+    await enqueue(
+      workoutChange(workout),
+      ...items.map(workoutExerciseChange),
+      ...sets.map(setChange),
+    );
+    return workout;
+  });
+}
+
+export const IN_PROGRESS_MESSAGE =
+  "記録中のワークアウトがあります。終えてから始めてください";
 
 async function updateWorkout(
   id: string,
