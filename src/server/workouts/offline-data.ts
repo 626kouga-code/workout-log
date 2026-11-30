@@ -6,6 +6,7 @@ import {
   listRoutineDetails,
   type OfflineRoutine,
 } from "@/server/routines/routine-service";
+import { getCurrentBests, type ExerciseBests } from "./personal-records";
 
 /** 種目ごとの前回の記録（記録画面で初期値に使う。F-13） */
 export type PreviousRecord = {
@@ -26,8 +27,8 @@ export type OfflineData = {
   previousRecords: PreviousRecord[];
   /** メニュー（メニューから開始する。F-21） */
   routines: OfflineRoutine[];
-  /** 自己ベストの現在値（#16 で作る。それまでは空） */
-  personalRecords: unknown[];
+  /** 種目ごとの自己ベストの現在値（終了済みのワークアウトから。圏外でも PR を判定する。F-33） */
+  personalRecords: ExerciseBests[];
 };
 
 /**
@@ -35,12 +36,14 @@ export type OfflineData = {
  * 記録トップを開いたときと、ワークアウトの終了後に取り直す。
  */
 export async function getOfflineData(userId: string): Promise<OfflineData> {
-  const [exercises, previousRecords, routines] = await Promise.all([
-    listExercises(userId),
-    getPreviousRecords(userId),
-    listRoutineDetails(userId),
-  ]);
-  return { exercises, previousRecords, routines, personalRecords: [] };
+  const [exercises, previousRecords, routines, personalRecords] =
+    await Promise.all([
+      listExercises(userId),
+      getPreviousRecords(userId),
+      listRoutineDetails(userId),
+      getCurrentBests(userId),
+    ]);
+  return { exercises, previousRecords, routines, personalRecords };
 }
 
 /**
