@@ -3,12 +3,14 @@
 import { useSearchParams } from "next/navigation";
 import { summarizeWorkout } from "@/client/workouts/summary";
 import { useAutoSync } from "@/client/workouts/use-auto-sync";
-import { useWorkout } from "@/client/workouts/use-workout";
+import { useWorkout, type WorkoutView } from "@/client/workouts/use-workout";
 import { OfflineSafeLink } from "@/components/offline-safe-link";
+import { describeSet } from "./exercise-card";
+import { PrBadge } from "./pr-badge";
 import { toJstTime } from "@/lib/date";
 import { RECORD_PAGE } from "@/lib/offline-pages";
 
-/** ワークアウト完了画面（S-12）の基本：総ボリューム・時間など */
+/** ワークアウト完了画面（S-12）：総ボリューム・時間など、更新した自己ベスト */
 export function WorkoutSummaryView({ userId }: { userId: string }) {
   useAutoSync(userId);
   const workoutId = useSearchParams().get("id");
@@ -70,6 +72,7 @@ export function WorkoutSummaryView({ userId }: { userId: string }) {
           </div>
         ))}
       </dl>
+      <PersonalRecordList view={view} />
       {workout.finishedAt === null ? (
         <OfflineSafeLink
           href={RECORD_PAGE}
@@ -86,5 +89,42 @@ export function WorkoutSummaryView({ userId }: { userId: string }) {
         </OfflineSafeLink>
       )}
     </main>
+  );
+}
+
+/** このワークアウトで更新した自己ベスト（F-33）。なければ何も出さない */
+function PersonalRecordList({ view }: { view: WorkoutView }) {
+  const rows = view.exercises.flatMap(({ exercise, sets, personalRecords }) =>
+    sets
+      .filter((set) => personalRecords[set.id])
+      .map((set) => ({
+        id: set.id,
+        name: exercise?.name ?? "",
+        set: describeSet(exercise?.kind ?? "WEIGHT", set),
+        types: personalRecords[set.id],
+      })),
+  );
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="personal-records-heading">
+      <h2 id="personal-records-heading" className="font-bold">
+        更新した自己ベスト
+      </h2>
+      <ul
+        aria-labelledby="personal-records-heading"
+        className="mt-2 flex flex-col gap-2"
+      >
+        {rows.map((row) => (
+          <li
+            key={row.id}
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+          >
+            <span className="font-bold">{row.name}</span>
+            <span className="tabular-nums">{row.set}</span>
+            <PrBadge types={row.types} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

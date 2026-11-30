@@ -2,10 +2,12 @@ import Dexie, { type EntityTable } from "dexie";
 import { clearOfflinePages } from "@/client/offline-cache";
 import { clearTimer } from "@/client/timer/timer-store";
 import type { ExerciseItem } from "@/lib/exercise";
+import type { PersonalRecordType } from "@/lib/personal-records";
 import type { ChangeInput } from "@/lib/validation/workout-sync";
 import type { SetFields } from "@/lib/workout-set";
 import type { OfflineRoutine } from "@/server/routines/routine-service";
 import type { PreviousRecord } from "@/server/workouts/offline-data";
+import type { ExerciseBests } from "@/server/workouts/personal-records";
 
 /**
  * 端末（ブラウザの IndexedDB）に保存するデータ（F-16、docs/06_api.md「記録中のデータの同期」）。
@@ -42,6 +44,16 @@ export type LocalSet = SetFields & {
   clientUpdatedAt: string;
 };
 
+/**
+ * サーバーが判定した、セットの自己ベストの更新（同期の応答。F-33）。
+ * 送ったときのセットの clientUpdatedAt を覚え、端末のセットがその後に変わっていれば使わない
+ */
+export type ServerPersonalRecord = {
+  setId: string;
+  types: PersonalRecordType[];
+  clientUpdatedAt: string;
+};
+
 /** 送信待ちの変更。seq（追加順の番号）の順に送る */
 export type OutboxItem = {
   seq: number;
@@ -60,6 +72,10 @@ export class LocalDb extends Dexie {
   previousRecords!: EntityTable<PreviousRecord, "exerciseId">;
   /** メニュー（同上。メニューから開始するときに使う） */
   routines!: EntityTable<OfflineRoutine, "id">;
+  /** 種目ごとの自己ベストの現在値（同上。終了済みのワークアウトから作ったもの） */
+  personalBests!: EntityTable<ExerciseBests, "exerciseId">;
+  /** サーバーが判定した、セットの自己ベストの更新 */
+  serverPersonalRecords!: EntityTable<ServerPersonalRecord, "setId">;
   outbox!: EntityTable<OutboxItem, "seq">;
   meta!: EntityTable<MetaItem, "key">;
 
@@ -76,6 +92,11 @@ export class LocalDb extends Dexie {
     });
     // #14 でメニューを追加（前の版の端末は、開いたときにテーブルが足される）
     this.version(2).stores({ routines: "id" });
+    // #17 で自己ベストを追加
+    this.version(3).stores({
+      personalBests: "exerciseId",
+      serverPersonalRecords: "setId",
+    });
   }
 }
 

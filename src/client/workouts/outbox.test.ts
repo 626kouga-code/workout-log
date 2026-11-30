@@ -123,6 +123,63 @@ describe("送信待ちキュー", () => {
     expect(await outboxIds()).toEqual([b.changeId]);
   });
 
+  it("サーバーが判定した自己ベストの更新を、反映されたセットごとに保存する", async () => {
+    const upsert = (id: string, clientUpdatedAt: string): ChangeInput => ({
+      changeId: newId(),
+      entity: "set",
+      op: "upsert",
+      id,
+      clientUpdatedAt,
+      data: {
+        workoutExerciseId: newId(),
+        sortOrder: 0,
+        weightKg: 80,
+        reps: 8,
+        durationSeconds: null,
+        distanceM: null,
+        completedAt: clientUpdatedAt,
+      },
+    });
+    const [pr, plain, rejected] = [newId(), newId(), newId()];
+    const changes = [
+      upsert(pr, "2026-11-30T10:00:00.000Z"),
+      // 同じセットを 2 回送ったら、後の時刻を覚える
+      upsert(pr, "2026-11-30T10:01:00.000Z"),
+      upsert(plain, "2026-11-30T10:02:00.000Z"),
+      upsert(rejected, "2026-11-30T10:03:00.000Z"),
+    ];
+    await enqueue(...changes);
+    await flushOutbox(async () =>
+      Response.json({
+        results: changes.map((change, index) => ({
+          changeId: change.changeId,
+          status: index === 3 ? "rejected" : "applied",
+        })),
+        autoFinished: [],
+        personalRecords: [
+          {
+            setId: pr,
+            workoutExerciseId: "",
+            exerciseId: "",
+            types: ["maxWeight"],
+          },
+        ],
+      }),
+    );
+
+    expect(
+      await localDb.serverPersonalRecords.bulkGet([pr, plain, rejected]),
+    ).toEqual([
+      {
+        setId: pr,
+        types: ["maxWeight"],
+        clientUpdatedAt: "2026-11-30T10:01:00.000Z",
+      },
+      { setId: plain, types: [], clientUpdatedAt: "2026-11-30T10:02:00.000Z" },
+      undefined,
+    ]);
+  });
+
   it("200 件を超えたら分けて送る", async () => {
     const changes = Array.from({ length: 450 }, deleteSet);
     await enqueue(...changes);
