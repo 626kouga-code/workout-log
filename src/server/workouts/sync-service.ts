@@ -13,6 +13,7 @@ import {
 } from "@/lib/validation/workout-sync";
 import { checkSetForKind } from "@/lib/workout-set";
 import { db } from "@/server/db";
+import { withDeadlockRetry } from "@/server/db-retry";
 import { pickWorkoutsToFinish, resolveConflict } from "./conflict";
 import { listDescendants, remember } from "./deleted-records";
 
@@ -37,22 +38,26 @@ export async function applyChanges(
   changes: { changeId: string }[],
   now: Date = new Date(),
 ): Promise<SyncResponse> {
-  return db.$transaction(
-    async (tx) => {
-      await forgetOldRecords(tx, userId, now);
-      const results: SyncResponse["results"] = [];
-      for (const raw of changes) {
-        results.push({
-          changeId: raw.changeId,
-          ...(await applyOne(tx, userId, raw, now)),
-        });
-      }
-      const autoFinished = await finishExtraActiveWorkouts(tx, userId, now);
-      return { results, autoFinished, personalRecords: [] };
-    },
-    // 200 件の変更を 1 回で反映するため、既定（5 秒）より長くする
-    { maxWait: 10_000, timeout: 30_000 },
+  // 同じユーザーが複数のタブから同時に送ったときなど、まれにぶつかるので数回やり直す（#49）
+  const response = await withDeadlockRetry(() =>
+    db.$transaction(
+      async (tx) => {
+        const results: SyncResponse["results"] = [];
+        for (const raw of changes) {
+          results.push({
+            changeId: raw.changeId,
+            ...(await applyOne(tx, userId, raw, now)),
+          });
+        }
+        const autoFinished = await finishExtraActiveWorkouts(tx, userId, now);
+        return { results, autoFinished, personalRecords: [] };
+      },
+      // 200 件の変更を 1 回で反映するため、既定（5 秒）より長くする
+      { maxWait: 10_000, timeout: 30_000 },
+    ),
   );
+  await forgetOldRecords(userId, now);
+  return response;
 }
 
 async function applyOne(
@@ -376,17 +381,36 @@ async function finishExtraActiveWorkouts(
   return toFinish.map((workout) => workout.id);
 }
 
-/** 7 日より古い「反映済みの変更」「削除の記録」を消す（定期実行の仕組みがまだないので、同期のついでに） */
-async function forgetOldRecords(
-  tx: Tx,
-  userId: string,
-  now: Date,
-): Promise<void> {
+/**
+ * 7 日より古い「反映済みの変更」「削除の記録」を消す（定期実行の仕組みがまだないので、同期のついでに）。
+ *
+ * 同期のトランザクションの外で、主キーを指定して消す（#49）。
+ * 「user_id = ? AND applied_at < ?」のような範囲で消すと、MySQL は消す行がなくても
+ * 範囲の隣の行とその手前の隙間まで鍵をかける。ユーザー ID は時刻順で近い値になるため、
+ * 隣のユーザーの同期の INSERT とぶつかってデッドロックになっていた。
+ * 先に鍵をかけない SELECT で主キーを調べ、その行だけを消せば、隙間には鍵がかからない。
+ * ついでの処理なので、失敗しても同期は成功として返す（次の同期でまた消せばよい）。
+ */
+async function forgetOldRecords(userId: string, now: Date): Promise<void> {
   const before = new Date(now.getTime() - MEMORY_DAYS * 24 * 60 * 60 * 1000);
-  await tx.appliedChange.deleteMany({
-    where: { userId, appliedAt: { lt: before } },
-  });
-  await tx.deletedRecord.deleteMany({
-    where: { userId, deletedAt: { lt: before } },
-  });
+  try {
+    const appliedChanges = await db.appliedChange.findMany({
+      where: { userId, appliedAt: { lt: before } },
+      select: { changeId: true },
+    });
+    if (appliedChanges.length > 0) {
+      await db.appliedChange.deleteMany({
+        where: { changeId: { in: appliedChanges.map((c) => c.changeId) } },
+      });
+    }
+    const deletedRecords = await db.deletedRecord.findMany({
+      where: { userId, deletedAt: { lt: before } },
+      select: { entity: true, id: true },
+    });
+    if (deletedRecords.length > 0) {
+      await db.deletedRecord.deleteMany({ where: { OR: deletedRecords } });
+    }
+  } catch (error) {
+    console.warn("古い同期の記録を消せませんでした", error);
+  }
 }

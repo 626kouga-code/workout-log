@@ -409,6 +409,37 @@ describe("古い記録の掃除", () => {
     expect(await db.appliedChange.count({ where: { userId: me } })).toBe(0);
     expect(await db.deletedRecord.count({ where: { userId: me } })).toBe(0);
   });
+
+  it("ほかのユーザーの古い記録は消さない", async () => {
+    await startWorkout(other);
+    const eightDaysLater = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+    await applyChanges(me, [], eightDaysLater);
+    expect(await db.appliedChange.count({ where: { userId: other } })).toBe(3);
+  });
+});
+
+describe("同時に届いた同期（#49）", () => {
+  it("別々のユーザーが同時に同期しても、デッドロックにならず全員分が反映される", async () => {
+    const users = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => createUser(`parallel${i}`)),
+    );
+    // 開始 → 削除の記録が残る変更 → 追加、を全員で同時に 3 回くり返す
+    for (let round = 0; round < 3; round++) {
+      await Promise.all(
+        users.map(async (userId) => {
+          const ids = await startWorkout(userId);
+          const response = await applyChanges(userId, [
+            remove("set", ids.set, 3),
+            set(newId(), ids.we, 4),
+          ]);
+          expect(statuses(response)).toEqual(["applied", "applied"]);
+        }),
+      );
+    }
+    for (const userId of users) {
+      expect(await db.workout.count({ where: { userId } })).toBe(3);
+    }
+  });
 });
 
 describe("前回の記録（offline-data）", () => {
