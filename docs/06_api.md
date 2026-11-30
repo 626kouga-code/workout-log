@@ -74,7 +74,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 
 | メソッドとパス | 概要 |
 | --- | --- |
-| `GET /api/workouts/offline-data` | 記録に必要なデータをまとめて返す（本人のみ）：`exercises`（種目一覧）、`previousRecords`（種目ごとに、終了済みで最も新しいワークアウトのセット）、`routines`（メニュー。項目ごとに種目の情報と目標値を持つ）、`personalRecords`（#16 まで空） |
+| `GET /api/workouts/offline-data` | 記録に必要なデータをまとめて返す（本人のみ）：`exercises`（種目一覧）、`previousRecords`（種目ごとに、終了済みで最も新しいワークアウトのセット）、`routines`（メニュー。項目ごとに種目の情報と目標値を持つ）、`personalRecords`（種目ごとの自己ベストの現在値 `[{ exerciseId, kind, bests: { maxWeightKg, estimated1rm, repsByWeight, durationByWeight } }]`。終了済みのワークアウトだけから作る） |
 | `POST /api/workouts/sync` | 変更の一覧 `{ changes: [{ changeId, entity, op, id, data?, clientUpdatedAt }] }`（200 件まで）を受け取り、送られた順に 1 つのトランザクションで反映する。応答は `{ results: [{ changeId, status, reason? }], autoFinished, personalRecords }` |
 
 - **変更の形**：`entity` は `workout`・`workoutExercise`・`set`、`op` は `upsert`（そのエンティティの**全項目**を `data` に入れて送る）と `delete` の 2 種類。開始・メモ変更・終了はワークアウトの upsert、追加・並べ替えはワークアウトの種目の upsert、入力・完了はセットの upsert になる。毎回全項目を送るので、競合したときは新しいほうを丸ごと採用するだけで済む
@@ -83,8 +83,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 - **競合の扱い**：同じものを複数の端末で変えた場合は、`clientUpdatedAt`（端末で変更した時刻）が新しいほうを採用する（同じ時刻なら先に届いたほう）。削除されたものへの更新は無視する。そのため、削除したもの（子の種目・セットも含む）の ID を `deleted_records` に 7 日間覚えておく
 - **種別ごとの検証**：セットの項目は種目の種別に合わせる（例：有酸素に回数は入れられない）。必須の項目（重量種目の重量と回数など）は、「完了」にしたときだけ求める（記録中は値を入れる前のセットを先に作るため。`src/lib/workout-set.ts`）
 - **記録中は 1 件まで**：別の端末で記録中のワークアウトがあるのに新しく開始した場合は、同期の時点で、開始がいちばん新しいもの以外を「新しいほうの開始時刻」で終了にする。終了にしたワークアウトの ID を `autoFinished` で返し、画面で知らせる
-- **古い記録の掃除**：7 日より古い `applied_changes`・`deleted_records` は、そのユーザーの同期のついでに消す（定期実行の仕組みを持たないため）
-- **更新した自己ベスト**：`personalRecords` に入れる。判定は #16 で作り、それまでは空で返す
+- **古い記録の掃除**：7 日より古い `applied_changes`・`deleted_records` は、そのユーザーの同期のついでに、トランザクションの外で主キーを指定して消す（定期実行の仕組みを持たないため。範囲で消すと別ユーザーの同期とデッドロックになるため。#49）
+- **更新した自己ベスト**：送られたセット（upsert）のうち、自己ベストを更新した完了済みのものを `personalRecords: [{ setId, workoutExerciseId, exerciseId, types }]` で返す。`types` は `maxWeight`・`estimated1rm`・`reps`・`duration`。送ったセットでここに無いものは更新なし。比べる相手は、そのワークアウトより前に開始したワークアウトの完了済みセットだけ（F-33。計算は `src/lib/personal-records.ts` で、端末と共通）
 - **CSRF 対策**：`Origin` がリクエスト先のホストと同じときだけ受け付ける（`isSameOrigin`、`src/server/http.ts`）
 - **ログアウト時**：送信待ちの変更があれば警告し、送ってから端末のデータを消す
 

@@ -16,6 +16,7 @@ import { db } from "@/server/db";
 import { withDeadlockRetry } from "@/server/db-retry";
 import { pickWorkoutsToFinish, resolveConflict } from "./conflict";
 import { listDescendants, remember } from "./deleted-records";
+import { judgePersonalRecords } from "./personal-records";
 
 /** 反映済みの変更・削除の記録を覚えておく期間（docs/06_api.md） */
 export const MEMORY_DAYS = 7;
@@ -50,14 +51,34 @@ export async function applyChanges(
           });
         }
         const autoFinished = await finishExtraActiveWorkouts(tx, userId, now);
-        return { results, autoFinished, personalRecords: [] };
+        return { results, autoFinished };
       },
       // 200 件の変更を 1 回で反映するため、既定（5 秒）より長くする
       { maxWait: 10_000, timeout: 30_000 },
     ),
   );
   await forgetOldRecords(userId, now);
-  return response;
+  // 読むだけなので、鍵を長く持たないようトランザクションの外で判定する（F-33）
+  const personalRecords = await judgePersonalRecords(
+    userId,
+    sentSetIds(changes),
+  );
+  return { ...response, personalRecords };
+}
+
+/** 送られたセットの作成・更新の ID（端末は、ここで返らなかったセットを「更新なし」と読む） */
+function sentSetIds(changes: { changeId: string }[]): string[] {
+  const ids = new Set<string>();
+  for (const change of changes as Record<string, unknown>[]) {
+    if (
+      change.entity === "set" &&
+      change.op === "upsert" &&
+      typeof change.id === "string"
+    ) {
+      ids.add(change.id);
+    }
+  }
+  return [...ids];
 }
 
 async function applyOne(

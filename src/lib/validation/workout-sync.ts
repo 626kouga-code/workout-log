@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isDateString } from "@/lib/date";
 import { isId } from "@/lib/id";
+import type { PersonalRecordType } from "@/lib/personal-records";
 
 /**
  * 記録中のデータの同期（F-16、docs/06_api.md「記録中のデータの同期」）で、
@@ -152,6 +153,14 @@ export type SyncResponse = {
   results: { changeId: string; status: ChangeStatus; reason?: string }[];
   /** 記録中は 1 件までのため、自動で終了にしたワークアウトの ID（画面で知らせる） */
   autoFinished: string[];
-  /** 更新した自己ベスト（判定は #16 で作る。それまでは空） */
-  personalRecords: unknown[];
+  /**
+   * 送られたセットのうち、自己ベストを更新したもの（F-33）。
+   * 送ったセットでここに無いものは、更新していない（端末の判定と違えば直す）
+   */
+  personalRecords: {
+    setId: string;
+    workoutExerciseId: string;
+    exerciseId: string;
+    types: PersonalRecordType[];
+  }[];
 };
