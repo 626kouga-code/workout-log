@@ -13,7 +13,9 @@ import {
   parseWeight,
 } from "@/client/workouts/set-input";
 import type { ExerciseKind } from "@/lib/exercise";
+import type { PersonalRecordType } from "@/lib/personal-records";
 import type { SetFields } from "@/lib/workout-set";
+import { PrBadge } from "./pr-badge";
 
 export const WEIGHT_STEP_KG = 2.5;
 
@@ -139,12 +141,15 @@ export function SetRow({
   set,
   number,
   kind,
+  personalRecords = [],
   handlers,
 }: {
   set: LocalSet;
   /** 何セット目か（1 から） */
   number: number;
   kind: ExerciseKind;
+  /** このセットで更新した自己ベスト（PR バッジ） */
+  personalRecords?: PersonalRecordType[];
   handlers: SetRowHandlers;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +219,11 @@ export function SetRow({
           ×
         </button>
       </div>
+      {personalRecords.length > 0 && (
+        <div className="mt-1 ml-7">
+          <PrBadge types={personalRecords} />
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-1 ml-7 text-xs text-red-600">
           {error}

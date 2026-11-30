@@ -45,7 +45,9 @@ describe("ログアウト", () => {
   it("未送信がなければ、端末のデータを消してすぐログアウトする", async () => {
     render(<LogoutButton />);
     fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
-    await waitFor(() => expect(logOutAction).toHaveBeenCalled());
+    await waitFor(() => expect(logOutAction).toHaveBeenCalled(), {
+      timeout: 5_000,
+    });
     expect(await localDb.exercises.count()).toBe(0);
   });
 
@@ -82,7 +84,10 @@ describe("ログアウト", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "それでもログアウト" }),
     );
-    await waitFor(() => expect(logOutAction).toHaveBeenCalled());
+    // 端末の全テーブルを消してからログアウトするので、並列で流すと 1 秒を超えることがある
+    await waitFor(() => expect(logOutAction).toHaveBeenCalled(), {
+      timeout: 5_000,
+    });
     expect(await localDb.outbox.count()).toBe(0);
   });
 

@@ -112,6 +112,7 @@ export function ExerciseCard({
             set={set}
             number={index + 1}
             kind={kind}
+            personalRecords={view.personalRecords[set.id]}
             handlers={handlers}
           />
         ))}

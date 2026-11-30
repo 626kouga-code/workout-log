@@ -3,7 +3,11 @@ import {
   type ChangeInput,
   type SyncResponse,
 } from "@/lib/validation/workout-sync";
-import { localDb } from "./local-db";
+import {
+  localDb,
+  type OutboxItem,
+  type ServerPersonalRecord,
+} from "./local-db";
 
 export const SYNC_URL = "/api/workouts/sync";
 
@@ -114,17 +118,48 @@ async function sendAll(fetcher: Fetcher): Promise<FlushResult> {
     const sent = batch.filter((item) => answered.has(item.change.changeId));
     await localDb.transaction(
       "rw",
-      localDb.outbox,
-      localDb.workouts,
+      [localDb.outbox, localDb.workouts, localDb.serverPersonalRecords],
       async () => {
         await localDb.outbox.bulkDelete(sent.map((item) => item.seq));
         await applyAutoFinished(body.autoFinished);
+        await localDb.serverPersonalRecords.bulkPut(
+          serverPersonalRecords(batch, body),
+        );
       },
     );
     // 1 件も消せなければ、同じものを送り続けないように止める
     if (sent.length === 0) return "failed";
     notifySent();
   }
+}
+
+/**
+ * サーバーが判定した自己ベストの更新を、送ったセットごとにまとめる（F-33）。
+ * 反映された（applied・duplicate）セットの upsert だけを対象にし、応答に無いセットは「更新なし」として残す。
+ * 同じセットを 1 回で何度か送ったら、最後に送った時刻を覚える。
+ */
+function serverPersonalRecords(
+  batch: OutboxItem[],
+  body: SyncResponse,
+): ServerPersonalRecord[] {
+  const status = new Map(
+    body.results.map((result) => [result.changeId, result.status]),
+  );
+  const types = new Map(
+    body.personalRecords.map((record) => [record.setId, record.types]),
+  );
+  const bySet = new Map<string, ServerPersonalRecord>();
+  for (const { change } of batch) {
+    const result = status.get(change.changeId);
+    if (change.entity !== "set" || change.op !== "upsert") continue;
+    if (result !== "applied" && result !== "duplicate") continue;
+    bySet.set(change.id, {
+      setId: change.id,
+      types: types.get(change.id) ?? [],
+      clientUpdatedAt: change.clientUpdatedAt,
+    });
+  }
+  return [...bySet.values()];
 }
 
 /**
