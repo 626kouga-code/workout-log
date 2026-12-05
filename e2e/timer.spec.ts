@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { signUp } from "./helpers/auth";
 import { openPickerAndSearch, openWorkout } from "./helpers/workout";
+import { gotoPage } from "./helpers/navigation";
 
 test("セットを完了にすると休憩タイマーが始まり、時間が来ると「休憩終了」になる", async ({
   page,
@@ -42,7 +43,7 @@ test("タイマー画面でプリセットの秒数を選んで使える", async
   test.slow();
   await page.clock.install();
   await signUp(page);
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await page.getByRole("link", { name: "タイマー", exact: true }).click();
   await expect(page).toHaveURL("/timer");
 
@@ -54,7 +55,7 @@ test("タイマー画面でプリセットの秒数を選んで使える", async
   await expect.poll(() => remaining(timer)).toBeLessThanOrEqual(before - 10);
 
   // 画面を離れて戻っても、続きから表示する
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await page.clock.fastForward("00:25");
   await page.goto("/timer");
   await expect(

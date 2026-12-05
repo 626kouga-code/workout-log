@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { logIn, signUp } from "./helpers/auth";
+import { gotoPage } from "./helpers/navigation";
 
 test("登録 → ログアウト → ログインして元の画面に戻る", async ({ page }) => {
   const user = await signUp(page);
@@ -10,7 +11,7 @@ test("登録 → ログアウト → ログインして元の画面に戻る", a
   await expect(page).toHaveURL("/login");
 
   // ログインが必要な画面は、ログイン画面へ回される
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await expect(page).toHaveURL("/login?next=%2Fworkouts");
 
   // ログインすると、元の画面に戻る

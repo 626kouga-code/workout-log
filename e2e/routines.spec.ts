@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signUp } from "./helpers/auth";
 import { openPickerAndSearch } from "./helpers/workout";
+import { gotoPage } from "./helpers/navigation";
 
 test("メニューを作り、編集して並べ替え、削除できる", async ({ page }) => {
   test.slow();
   await signUp(page);
 
   // 記録トップからメニュー一覧へ
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await page.getByRole("link", { name: "メニュー", exact: true }).click();
   await expect(page).toHaveURL("/routines");
   await expect(
@@ -143,13 +144,13 @@ test("記録トップの「メニューから開始」で、目標値が入っ�
 }) => {
   test.slow();
   await signUp(page);
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await expect(
     page.getByRole("link", { name: "メニューを作る" }),
   ).toBeVisible();
 
   await createChestDay(page);
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   // 記録トップを開くと、端末にメニューが保存される
   await page.getByRole("button", { name: "胸の日を開始" }).click();
   await expectChestDayRecording(page);

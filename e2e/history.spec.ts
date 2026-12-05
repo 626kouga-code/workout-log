@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signUp } from "./helpers/auth";
 import { openPickerAndSearch, openWorkout } from "./helpers/workout";
+import { gotoPage } from "./helpers/navigation";
 
 /** 日本時間の今日の「日」（カレンダーの数字） */
 function jstDayOfMonth(): number {
@@ -18,7 +19,7 @@ test("終えたワークアウトが、記録トップの履歴とカレンダ�
   test.slow();
   await signUp(page);
 
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await expect(page.getByText(/まだ記録がありません/)).toBeVisible();
 
   // ワークアウトを記録して終える
