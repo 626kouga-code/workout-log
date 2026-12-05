@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isDateString, jstToday, jstWeekStart, toJstDate } from "./date";
+import {
+  addMonthsToDate,
+  isDateString,
+  jstToday,
+  jstWeekStart,
+  toJstDate,
+} from "./date";
 
 describe("toJstDate", () => {
   it("日本時間の 0 時の直前は前の日（UTC 14:59:59.999）", () => {
@@ -52,4 +58,23 @@ describe("isDateString", () => {
       expect(isDateString(value)).toBe(false);
     },
   );
+});
+
+describe("addMonthsToDate", () => {
+  it("月をまたいで足し引きする", () => {
+    expect(addMonthsToDate("2026-12-05", -1)).toBe("2026-11-05");
+    expect(addMonthsToDate("2026-12-05", -3)).toBe("2026-09-05");
+    expect(addMonthsToDate("2026-12-05", -12)).toBe("2025-12-05");
+    expect(addMonthsToDate("2026-11-30", 2)).toBe("2027-01-30");
+  });
+
+  it("月末は、その月の末日にそろえる", () => {
+    expect(addMonthsToDate("2027-03-31", -1)).toBe("2027-02-28");
+    expect(addMonthsToDate("2028-03-31", -1)).toBe("2028-02-29");
+    expect(addMonthsToDate("2026-05-31", -1)).toBe("2026-04-30");
+  });
+
+  it("形式が違えばエラー", () => {
+    expect(() => addMonthsToDate("2026-02-30", -1)).toThrow(RangeError);
+  });
 });

@@ -1,5 +1,5 @@
 import { tz } from "@date-fns/tz";
-import { format, isValid, parse, startOfWeek } from "date-fns";
+import { addMonths, format, isValid, parse, startOfWeek } from "date-fns";
 
 /**
  * 日付の扱い（docs/03 非機能要件「時刻・単位」）。
@@ -61,4 +61,15 @@ export function toShortDate(date: string): string {
 export function toDisplayDate(date: string): string {
   const [year, month, day] = date.split("-");
   return `${year}/${Number(month)}/${Number(day)}`;
+}
+
+/** 日付 "YYYY-MM-DD" に月数を足す（負なら引く）。月末は、その月の末日にそろえる（3/31 の 1 か月前は 2/28） */
+export function addMonthsToDate(date: string, months: number): string {
+  if (!isDateString(date)) {
+    throw new RangeError(`日付の形式が正しくありません: ${date}`);
+  }
+  const parsed = parse(date, DATE_FORMAT, new Date(0), { in: inJst });
+  return format(addMonths(parsed, months, { in: inJst }), DATE_FORMAT, {
+    in: inJst,
+  });
 }
