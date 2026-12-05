@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { BodyWeightStatusView } from "@/components/body-weight/body-weight-status";
 import { BodyPartShare } from "@/components/progress/body-part-share";
 import { PersonalRecordList } from "@/components/progress/personal-record-list";
 import { ProgressSync } from "@/components/progress/progress-sync";
 import { WeeklyChart } from "@/components/progress/weekly-chart";
 import { SUMMARY_WEEKS } from "@/lib/weekly-summary";
 import { requireUser } from "@/server/auth/session";
+import { getBodyWeightStatus } from "@/server/body-weights/body-weight-service";
 import {
   getPersonalRecords,
   getWeeklySummary,
@@ -14,7 +16,7 @@ import {
 
 export const metadata: Metadata = { title: "進捗" };
 
-/** 進捗トップ（S-20）：週間サマリー（F-34）・自己ベスト一覧（F-32）・体重 */
+/** 進捗トップ（S-20）：週間サマリー（F-34）・自己ベスト一覧（F-32）・最新の体重と目標との差（F-42） */
 export default function ProgressPage() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col items-start gap-6 px-4 py-6">
@@ -33,10 +35,17 @@ export default function ProgressPage() {
         </Suspense>
       </Section>
       <Section id="body" title="体重">
-        {/* 最新の体重の表示は #20（体重の記録）で足す */}
-        <Link href="/progress/body" className="text-sm text-blue-600 underline">
-          体重を記録する
-        </Link>
+        <div className="flex flex-col items-start gap-2">
+          <Suspense fallback={<Loading />}>
+            <BodyWeightLoader />
+          </Suspense>
+          <Link
+            href="/progress/body"
+            className="text-sm text-blue-600 underline"
+          >
+            体重を記録する
+          </Link>
+        </div>
       </Section>
     </main>
   );
@@ -89,4 +98,10 @@ async function PersonalRecordsLoader() {
   const user = await requireUser();
   const records = await getPersonalRecords(user.id);
   return <PersonalRecordList records={records} />;
+}
+
+async function BodyWeightLoader() {
+  const user = await requireUser();
+  const status = await getBodyWeightStatus(user.id);
+  return <BodyWeightStatusView status={status} />;
 }
