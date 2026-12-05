@@ -8,6 +8,11 @@ import {
   type PersonalBests,
   type PersonalRecordType,
 } from "@/lib/personal-records";
+import {
+  suggestNextWeight,
+  targetRepsFor,
+  type NextWeightSuggestion,
+} from "@/lib/suggestions";
 import type { PreviousRecord } from "@/server/workouts/offline-data";
 import { personalRecordTypes } from "./personal-records";
 import {
@@ -22,6 +27,8 @@ export type WorkoutExerciseView = {
   /** 端末に種目がなければ undefined（種目のデータを取る前など） */
   exercise: ExerciseItem | undefined;
   previous: PreviousRecord | undefined;
+  /** 次の目標重量の提案（重量種目で、前回の記録に重量があるときだけ。F-36） */
+  nextWeight: NextWeightSuggestion | null;
   sets: LocalSet[];
   /** セットごとの自己ベストの更新（更新したセットだけ。PR バッジ） */
   personalRecords: Record<string, PersonalRecordType[]>;
@@ -43,7 +50,7 @@ export async function loadWorkout(id: string): Promise<WorkoutView | null> {
     await localDb.workoutExercises.where("workoutId").equals(id).toArray()
   ).sort(bySortOrder);
   const exerciseIds = items.map((item) => item.exerciseId);
-  const [exercises, previous, bests, sets] = await Promise.all([
+  const [exercises, previous, bests, sets, routines] = await Promise.all([
     localDb.exercises.bulkGet(exerciseIds),
     localDb.previousRecords.bulkGet(exerciseIds),
     localDb.personalBests.bulkGet(exerciseIds),
@@ -51,6 +58,7 @@ export async function loadWorkout(id: string): Promise<WorkoutView | null> {
       .where("workoutExerciseId")
       .anyOf(items.map((item) => item.id))
       .toArray(),
+    localDb.routines.toArray(),
   ]);
   const [serverRecords, localHistory] = await Promise.all([
     localDb.serverPersonalRecords.bulkGet(sets.map((set) => set.id)),
@@ -83,10 +91,19 @@ export async function loadWorkout(id: string): Promise<WorkoutView | null> {
         );
         if (types.length > 0) personalRecords[set.id] = types;
       }
+      const prev = previous[index];
       return {
         item,
         exercise: exercises[index],
-        previous: previous[index],
+        previous: prev,
+        nextWeight:
+          kind && prev
+            ? suggestNextWeight(
+                kind,
+                prev.sets,
+                targetRepsFor(item.exerciseId, routines),
+              )
+            : null,
         sets: itemSets,
         personalRecords,
       };

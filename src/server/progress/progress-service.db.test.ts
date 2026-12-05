@@ -6,6 +6,7 @@ import { PRESET_EXERCISES } from "@/server/exercises/presets";
 import {
   getExerciseProgress,
   getPersonalRecords,
+  getUntrainedBodyParts,
   getWeeklySummary,
   listRecordedExercises,
 } from "./progress-service";
@@ -349,6 +350,63 @@ describe("listRecordedExercises・getPersonalRecords の種目の絞り込み", 
 
     const squat = await getPersonalRecords(userId, SQUAT);
     expect(squat.map((r) => r.name)).toEqual(["スクワット"]);
+  });
+});
+
+describe("getUntrainedBodyParts（F-35 記録の偏り）", () => {
+  it("今日を含む過去 7 日間に、完了したセットがない主要部位を返す", async () => {
+    const userId = await createUser("alice");
+    // NOW は 2026-12-02（水）。過去 7 日間は 11/26〜12/2
+    await createWorkout(userId, "2026-11-25", [
+      [BENCH, [{ weightKg: 80, reps: 8 }]],
+    ]); // 7 日前（数えない）
+    await createWorkout(userId, "2026-11-26", [
+      [SQUAT, [{ weightKg: 100, reps: 5 }]],
+    ]); // 6 日前（数える）
+    await createWorkout(userId, "2026-12-01", [
+      [PULL_UP, [{ reps: 10, completed: false }]], // 未完了のセットは数えない
+      [PLANK, [{ durationSeconds: 60 }]], // 腹は知らせない部位
+    ]);
+    await createWorkout(
+      userId,
+      "2026-12-02",
+      [[preset("ショルダープレス"), [{ weightKg: 30, reps: 10 }]]],
+      {
+        finished: false, // 記録中は数えない
+      },
+    );
+
+    expect(await getUntrainedBodyParts(userId, NOW)).toEqual([
+      "CHEST",
+      "BACK",
+      "SHOULDERS",
+      "ARMS",
+    ]);
+  });
+
+  it("まだワークアウトを終えたことがなければ、知らせない（空）", async () => {
+    const userId = await createUser("alice");
+    await createWorkout(
+      userId,
+      "2026-12-02",
+      [[BENCH, [{ weightKg: 80, reps: 8 }]]],
+      {
+        finished: false,
+      },
+    );
+    expect(await getUntrainedBodyParts(userId, NOW)).toEqual([]);
+  });
+
+  it("他人の記録は数えない", async () => {
+    const alice = await createUser("alice");
+    const bob = await createUser("bob");
+    await createWorkout(alice, "2026-10-01", [
+      [BENCH, [{ weightKg: 80, reps: 8 }]],
+    ]);
+    await createWorkout(bob, "2026-12-01", [
+      [BENCH, [{ weightKg: 80, reps: 8 }]],
+    ]);
+    expect(await getUntrainedBodyParts(alice, NOW)).toHaveLength(5);
   });
 });
 

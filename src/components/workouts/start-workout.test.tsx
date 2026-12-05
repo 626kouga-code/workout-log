@@ -40,7 +40,7 @@ beforeEach(async () => {
 describe("記録トップの「メニューから開始」", () => {
   it("端末のメニューを並べ、押すとそのメニューで始めて記録画面へ移る", async () => {
     await localDb.routines.put(CHEST_DAY);
-    render(<StartWorkout userId="u1" />);
+    render(<StartWorkout userId="u1" untrained={[]} />);
 
     fireEvent.click(
       await screen.findByRole("button", { name: "胸の日を開始" }),
@@ -60,7 +60,7 @@ describe("記録トップの「メニューから開始」", () => {
   });
 
   it("メニューがなければ、作る画面へのリンクを出す", async () => {
-    render(<StartWorkout userId="u1" />);
+    render(<StartWorkout userId="u1" untrained={[]} />);
     expect(
       await screen.findByRole("link", { name: "メニューを作る" }),
     ).toHaveAttribute("href", "/routines/new");
@@ -69,12 +69,54 @@ describe("記録トップの「メニューから開始」", () => {
   it("記録中なら「記録を再開」だけを出す", async () => {
     await localDb.routines.put(CHEST_DAY);
     await startWorkout();
-    render(<StartWorkout userId="u1" />);
+    render(<StartWorkout userId="u1" untrained={[]} />);
     expect(
       await screen.findByRole("link", { name: "記録を再開" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "胸の日を開始" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("メニューのおすすめ（F-37）", () => {
+  const LEG_DAY = {
+    id: "0190a000-0000-7000-8000-0000000000bb",
+    name: "脚の日",
+    items: [
+      {
+        exercise: {
+          ...BENCH,
+          id: "0190a000-0000-7000-8000-0000000000cc",
+          name: "スクワット",
+          bodyPart: "LEGS" as const,
+        },
+        targetSets: 3,
+        targetReps: 5,
+        targetWeightKg: 100,
+        restSeconds: 120,
+      },
+    ],
+  };
+
+  it("最近やっていない部位を含むメニューに「おすすめ」を付け、目安であることを書く", async () => {
+    await localDb.routines.bulkPut([CHEST_DAY, LEG_DAY]);
+    render(<StartWorkout userId="u1" untrained={["LEGS", "SHOULDERS"]} />);
+
+    const leg = await screen.findByRole("button", { name: "脚の日を開始" });
+    expect(leg).toHaveTextContent("おすすめ：最近やっていない脚を含む");
+    expect(
+      screen.getByRole("button", { name: "胸の日を開始" }),
+    ).not.toHaveTextContent("おすすめ");
+    expect(
+      screen.getByText("おすすめは、直近7日間の記録にもとづく目安です。"),
+    ).toBeInTheDocument();
+  });
+
+  it("やっていない部位を含むメニューがなければ、おすすめを出さない", async () => {
+    await localDb.routines.put(CHEST_DAY);
+    render(<StartWorkout userId="u1" untrained={["LEGS"]} />);
+    await screen.findByRole("button", { name: "胸の日を開始" });
+    expect(screen.queryByText(/おすすめ/)).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { WorkoutExerciseView } from "@/client/workouts/use-workout";
 import { toShortDate } from "@/lib/date";
 import { EXERCISE_KIND_LABELS, type ExerciseKind } from "@/lib/exercise";
+import { formatWeightKg } from "@/lib/format";
 import type { SetFields } from "@/lib/workout-set";
 import {
   FIELDS_BY_KIND,
@@ -18,7 +19,7 @@ export type ExerciseCardHandlers = SetRowHandlers & {
   onAddSet: (workoutExerciseId: string) => void;
 };
 
-/** 記録画面の種目 1 つ分：前回の記録・セットの一覧・並べ替え・削除 */
+/** 記録画面の種目 1 つ分：前回の記録・次の目標重量の目安・セットの一覧・並べ替え・削除 */
 export function ExerciseCard({
   view,
   isFirst,
@@ -31,7 +32,7 @@ export function ExerciseCard({
   handlers: ExerciseCardHandlers;
 }) {
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const { item, exercise, previous, sets } = view;
+  const { item, exercise, previous, nextWeight, sets } = view;
   const name = exercise?.name ?? "（種目を読み込み中）";
   // 種目を取る前は種別が分からないので、重量の種目として出しておく
   const kind: ExerciseKind = exercise?.kind ?? "WEIGHT";
@@ -99,6 +100,17 @@ export function ExerciseCard({
         <p className="mt-1 px-1 text-xs text-neutral-500">
           前回（{toShortDate(previous.performedOn)}）：
           {previous.sets.map((set) => describeSet(kind, set)).join("、")}
+        </p>
+      )}
+      {nextWeight && (
+        <p className="mt-0.5 px-1 text-xs text-neutral-500">
+          次の目安：
+          <span className="font-bold text-blue-700">
+            {formatWeightKg(nextWeight.weightKg)}
+          </span>
+          {nextWeight.increased
+            ? "（前回の目標を達成。+2.5kg）"
+            : "（前回と同じ重量）"}
         </p>
       )}
 

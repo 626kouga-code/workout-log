@@ -9,6 +9,7 @@ import { jstToday } from "@/lib/date";
 import { PAGE_SIZE } from "@/lib/pagination";
 import { parseMonth } from "@/lib/validation/workout-history";
 import { requireUser } from "@/server/auth/session";
+import { getUntrainedBodyParts } from "@/server/progress/progress-service";
 import { listExercises } from "@/server/exercises/exercise-service";
 import {
   listWorkoutDays,
@@ -59,7 +60,9 @@ export default function WorkoutsPage({ searchParams }: PageProps<"/workouts">) {
 
 async function StartWorkoutLoader() {
   const user = await requireUser();
-  return <StartWorkout userId={user.id} />;
+  // 最近やっていない部位を含むメニューを勧める（F-37）
+  const untrained = await getUntrainedBodyParts(user.id);
+  return <StartWorkout userId={user.id} untrained={untrained} />;
 }
 
 async function CalendarLoader({

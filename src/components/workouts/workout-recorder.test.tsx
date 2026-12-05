@@ -40,8 +40,20 @@ const previous: PreviousRecord = {
   performedOn: "2026-11-20",
   restSeconds: 90,
   sets: [
-    { weightKg: 60, reps: 10, durationSeconds: null, distanceM: null },
-    { weightKg: 62.5, reps: 8, durationSeconds: null, distanceM: null },
+    {
+      weightKg: 60,
+      reps: 10,
+      durationSeconds: null,
+      distanceM: null,
+      completed: true,
+    },
+    {
+      weightKg: 62.5,
+      reps: 8,
+      durationSeconds: null,
+      distanceM: null,
+      completed: true,
+    },
   ],
 };
 
@@ -92,6 +104,13 @@ describe("記録画面", () => {
     expect(
       card.getByText("前回（11/20）：60kg×10、62.5kg×8"),
     ).toBeInTheDocument();
+  });
+
+  it("前回のセットをすべて完了していれば、次の目安として +2.5kg を出す（F-36）", async () => {
+    const card = await openRecorder();
+    expect(await card.findByText(/^次の目安：/)).toHaveTextContent(
+      "次の目安：65kg（前回の目標を達成。+2.5kg）",
+    );
   });
 
   it("「セットを追加」で直前のセットを複製する", async () => {

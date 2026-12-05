@@ -1,4 +1,4 @@
-import { jstWeekStart } from "@/lib/date";
+import { addDaysToDate, jstWeekStart } from "@/lib/date";
 import { BODY_PARTS, type BodyPart } from "@/lib/exercise";
 import { completedSets, totalVolumeKg } from "@/lib/workout-stats";
 
@@ -45,19 +45,11 @@ export type WeeklySummary = {
   bodyParts: BodyPartShare[];
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** "YYYY-MM-DD" の日付に日数を足す（日付だけの計算なので UTC で行う） */
-function addDays(date: string, days: number): string {
-  const time = new Date(`${date}T00:00:00.000Z`).getTime() + days * DAY_MS;
-  return new Date(time).toISOString().slice(0, 10);
-}
-
 /** 今日（日本時間）を含む週までの、直近 n 週の月曜日（古い順） */
 export function recentWeekStarts(today: string, weeks: number): string[] {
   const thisWeek = jstWeekStart(today);
   return Array.from({ length: weeks }, (_, i) =>
-    addDays(thisWeek, (i - (weeks - 1)) * 7),
+    addDaysToDate(thisWeek, (i - (weeks - 1)) * 7),
   );
 }
 
