@@ -56,3 +56,9 @@ export function toShortDate(date: string): string {
   const [, month, day] = date.split("-");
   return `${Number(month)}/${Number(day)}`;
 }
+
+/** 日付 "YYYY-MM-DD" を "YYYY/M/d" にする（年をまたぐ記録の表示） */
+export function toDisplayDate(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${year}/${Number(month)}/${Number(day)}`;
+}

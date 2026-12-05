@@ -16,6 +16,7 @@ vi.mock("@/client/workouts/outbox", () => ({
     return () => sentListeners.delete(listener);
   },
   sentRecently: () => recentlySent,
+  RECENT_SYNC_MS: 5_000,
 }));
 
 const { HistoryList } = await import("./history-list");

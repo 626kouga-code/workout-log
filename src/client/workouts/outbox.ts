@@ -48,6 +48,9 @@ export function onChangesSent(listener: () => void): () => void {
   };
 }
 
+/** 画面を開く直前のこの時間内に送り終えていたら、サーバーのデータで描いた画面を念のため取り直す */
+export const RECENT_SYNC_MS = 5_000;
+
 /** 直近 withinMs ミリ秒以内に、変更をサーバーに送り終えたか */
 export function sentRecently(withinMs: number, now = Date.now()): boolean {
   return now - lastSentAt < withinMs;

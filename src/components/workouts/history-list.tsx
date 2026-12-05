@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HISTORY_QUERY_KEY } from "@/client/workouts/history-query";
-import { onChangesSent, sentRecently } from "@/client/workouts/outbox";
+import {
+  onChangesSent,
+  RECENT_SYNC_MS,
+  sentRecently,
+} from "@/client/workouts/outbox";
 import { weekdayOf } from "@/lib/calendar";
 import { toJstTime, toShortDate } from "@/lib/date";
 import {
@@ -24,9 +28,6 @@ type Props = {
   /** 絞り込みに使う種目（非表示にした種目も含む） */
   exercises: ExerciseItem[];
 };
-
-/** 画面を開く直前のこの時間内に送り終えていたら、念のため取り直す */
-const RECENT_SYNC_MS = 5_000;
 
 async function fetchHistory(
   filter: HistoryFilter,
