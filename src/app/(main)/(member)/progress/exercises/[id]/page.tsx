@@ -3,14 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExerciseProgressCharts } from "@/components/progress/exercise-progress-chart";
-import {
-  ExerciseSwitcher,
-  RangeTabs,
-} from "@/components/progress/exercise-progress-controls";
+import { ExerciseSwitcher } from "@/components/progress/exercise-progress-controls";
+import { RangeTabs } from "@/components/progress/range-tabs";
 import { PersonalRecordItem } from "@/components/progress/personal-record-list";
 import { ProgressSync } from "@/components/progress/progress-sync";
 import { BODY_PART_LABELS } from "@/lib/exercise";
-import { parseProgressRange } from "@/lib/exercise-progress";
+import { parseProgressRange } from "@/lib/progress-range";
 import { isId } from "@/lib/id";
 import { requireUser } from "@/server/auth/session";
 import {
@@ -75,7 +73,10 @@ async function Content({ params, searchParams }: Props) {
           currentId={exercise.id}
           range={range}
         />
-        <RangeTabs exerciseId={exercise.id} current={range} />
+        <RangeTabs
+          basePath={`/progress/exercises/${exercise.id}`}
+          current={range}
+        />
       </div>
       <section aria-labelledby="graph-heading" className="w-full">
         <h2 id="graph-heading" className="sr-only">

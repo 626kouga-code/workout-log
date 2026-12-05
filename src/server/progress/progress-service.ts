@@ -9,12 +9,11 @@ import {
   type RecordSet,
 } from "@/lib/personal-records";
 import {
-  progressRangeStart,
   summarizeProgress,
   type ProgressPoint,
-  type ProgressRange,
   type ProgressSet,
 } from "@/lib/exercise-progress";
+import { progressRangeStart, type ProgressRange } from "@/lib/progress-range";
 import {
   recentWeekStarts,
   summarizeWeeks,

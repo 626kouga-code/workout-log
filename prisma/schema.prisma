@@ -34,6 +34,7 @@ model User {
   appliedChanges     AppliedChange[]
   deletedRecords     DeletedRecord[]
   routines           Routine[]
+  bodyWeights        BodyWeight[]
 
   @@map("users")
 }
@@ -210,4 +211,21 @@ model RoutineItem {
   @@unique([routineId, sortOrder])
   @@index([exerciseId])
   @@map("routine_items")
+}
+
+/// 体重記録（body_weights）。1 日 1 件で、同じ日に記録すると上書きする（F-40）。本人以外には見せない
+model BodyWeight {
+  id         String   @id @db.Char(36)
+  userId     String   @map("user_id") @db.Char(36)
+  /// 日本時間の日付
+  measuredOn DateTime @map("measured_on") @db.Date
+  weightKg   Decimal  @map("weight_kg") @db.Decimal(5, 1)
+  bodyFatPct Decimal? @map("body_fat_pct") @db.Decimal(4, 1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, measuredOn])
+  @@map("body_weights")
 }
