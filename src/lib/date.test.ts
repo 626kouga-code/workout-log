@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDaysToDate,
   addMonthsToDate,
   isDateString,
   jstToday,
@@ -76,5 +77,13 @@ describe("addMonthsToDate", () => {
 
   it("形式が違えばエラー", () => {
     expect(() => addMonthsToDate("2026-02-30", -1)).toThrow(RangeError);
+  });
+});
+
+describe("addDaysToDate", () => {
+  it("月・年をまたいで足し引きする", () => {
+    expect(addDaysToDate("2026-12-06", -6)).toBe("2026-11-30");
+    expect(addDaysToDate("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysToDate("2028-03-01", -1)).toBe("2028-02-29");
   });
 });

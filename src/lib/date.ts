@@ -73,3 +73,14 @@ export function addMonthsToDate(date: string, months: number): string {
     in: inJst,
   });
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 日付 "YYYY-MM-DD" に日数を足す（負なら引く）。日付だけの計算なので UTC で行う */
+export function addDaysToDate(date: string, days: number): string {
+  if (!isDateString(date)) {
+    throw new RangeError(`日付の形式が正しくありません: ${date}`);
+  }
+  const time = new Date(`${date}T00:00:00.000Z`).getTime() + days * DAY_MS;
+  return new Date(time).toISOString().slice(0, 10);
+}

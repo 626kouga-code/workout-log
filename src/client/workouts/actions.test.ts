@@ -207,8 +207,20 @@ describe("種目の追加", () => {
       performedOn: "2026-11-20",
       restSeconds: 120,
       sets: [
-        { weightKg: 60, reps: 10, durationSeconds: null, distanceM: null },
-        { weightKg: 62.5, reps: 8, durationSeconds: null, distanceM: null },
+        {
+          weightKg: 60,
+          reps: 10,
+          durationSeconds: null,
+          distanceM: null,
+          completed: true,
+        },
+        {
+          weightKg: 62.5,
+          reps: 8,
+          durationSeconds: null,
+          distanceM: null,
+          completed: true,
+        },
       ],
     });
     const workout = await startWorkout();

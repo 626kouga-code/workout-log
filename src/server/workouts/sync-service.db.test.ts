@@ -443,7 +443,7 @@ describe("同時に届いた同期（#49）", () => {
 });
 
 describe("前回の記録（offline-data）", () => {
-  it("種目ごとに、終了済みで最も新しいワークアウトのセットを返す（記録中は除く）", async () => {
+  it("種目ごとに、終了済みで最も新しいワークアウトのセットを、完了したかつきで返す（記録中は除く）", async () => {
     // 11/20 と 11/22 に終了したワークアウト、今日は記録中
     for (const [day, reps] of [
       [20, 5],
@@ -458,7 +458,11 @@ describe("前回の記録（offline-data）", () => {
           finishedAt: `2026-11-${day}T11:00:00.000Z`,
         }),
         workoutExercise(we, w, 0),
-        set(newId(), we, 0, { sortOrder: 0, reps }),
+        set(newId(), we, 0, {
+          sortOrder: 0,
+          reps,
+          completedAt: `2026-11-${day}T10:30:00.000Z`,
+        }),
         set(newId(), we, 0, { sortOrder: 1, reps: reps - 1 }),
       ]);
     }
@@ -471,8 +475,20 @@ describe("前回の記録（offline-data）", () => {
         performedOn: "2026-11-22",
         restSeconds: 90,
         sets: [
-          { weightKg: 80, reps: 8, durationSeconds: null, distanceM: null },
-          { weightKg: 80, reps: 7, durationSeconds: null, distanceM: null },
+          {
+            weightKg: 80,
+            reps: 8,
+            durationSeconds: null,
+            distanceM: null,
+            completed: true,
+          },
+          {
+            weightKg: 80,
+            reps: 7,
+            durationSeconds: null,
+            distanceM: null,
+            completed: false,
+          },
         ],
       },
     ]);

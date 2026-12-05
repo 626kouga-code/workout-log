@@ -14,6 +14,7 @@ import {
   type ProgressSet,
 } from "@/lib/exercise-progress";
 import { progressRangeStart, type ProgressRange } from "@/lib/progress-range";
+import { recentWindowStart, untrainedBodyParts } from "@/lib/suggestions";
 import {
   recentWeekStarts,
   summarizeWeeks,
@@ -258,4 +259,32 @@ function toProgressExercise(exercise: {
     bodyPart: exercise.bodyPart as BodyPart,
     kind: exercise.kind as ExerciseKind,
   };
+}
+
+/**
+ * 過去 7 日間（今日を含む）に完了したセットがない主要 5 部位（F-35 記録の偏り）。
+ * 終了済みのワークアウトだけ数える。まだ 1 回もワークアウトを終えていなければ、知らせても意味がないので空。
+ */
+export async function getUntrainedBodyParts(
+  userId: string,
+  now: Date = new Date(),
+): Promise<BodyPart[]> {
+  const hasRecords = await db.workout.findFirst({
+    where: { userId, finishedAt: { not: null } },
+    select: { id: true },
+  });
+  if (!hasRecords) return [];
+
+  const start = recentWindowStart(jstToday(now));
+  const rows = await db.$queryRaw<{ bodyPart: BodyPart }[]>`
+    SELECT DISTINCT e.body_part AS bodyPart
+    FROM workout_sets s
+    JOIN workout_exercises we ON we.id = s.workout_exercise_id
+    JOIN workouts w ON w.id = we.workout_id
+    JOIN exercises e ON e.id = we.exercise_id
+    WHERE w.user_id = ${userId}
+      AND w.finished_at IS NOT NULL
+      AND s.completed_at IS NOT NULL
+      AND w.performed_on >= ${start}`;
+  return untrainedBodyParts(rows.map((row) => row.bodyPart));
 }

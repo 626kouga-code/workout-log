@@ -19,6 +19,8 @@ export type PreviousRecord = {
     reps: number | null;
     durationSeconds: number | null;
     distanceM: number | null;
+    /** 完了にしたか（次の目標重量の提案に使う。F-36） */
+    completed: boolean;
   }[];
 };
 
@@ -81,6 +83,7 @@ export async function getPreviousRecords(
           reps: true,
           durationSeconds: true,
           distanceM: true,
+          completedAt: true,
         },
       },
     },
@@ -94,6 +97,7 @@ export async function getPreviousRecords(
       reps: set.reps,
       durationSeconds: set.durationSeconds,
       distanceM: set.distanceM,
+      completed: set.completedAt !== null,
     })),
   }));
 }
