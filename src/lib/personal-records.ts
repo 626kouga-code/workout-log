@@ -160,3 +160,69 @@ export function judgeSet(
   if (beats(m.duration, bests.durationByWeight[key])) types.push("duration");
   return types;
 }
+
+/** 自己ベストの値と、それを最初に達成した日（日本時間の日付 "YYYY-MM-DD"） */
+export type DatedRecord = { value: number; achievedOn: string };
+
+/** 自己ベスト一覧（F-32）で使う、達成日つきの自己ベスト */
+export type DatedPersonalBests = {
+  maxWeight: DatedRecord | null;
+  estimated1rm: DatedRecord | null;
+  /** キーは weightKey（重量の文字列。加重なしは "0"） */
+  repsByWeight: Record<string, DatedRecord>;
+  durationByWeight: Record<string, DatedRecord>;
+};
+
+export function emptyDatedBests(): DatedPersonalBests {
+  return {
+    maxWeight: null,
+    estimated1rm: null,
+    repsByWeight: {},
+    durationByWeight: {},
+  };
+}
+
+/** 今の記録を上回ったときだけ置き換える（同じ値なら先に達成した日を残す） */
+const better = (
+  current: DatedRecord | null | undefined,
+  value: number,
+  achievedOn: string,
+): DatedRecord =>
+  current === null || current === undefined || value > current.value
+    ? { value, achievedOn }
+    : current;
+
+/**
+ * 完了済みのセットを、達成日つきの自己ベストに加える。
+ * 3 年分（2 万セット）を集計しても速いよう、コピーせずに bests そのものを書き換える。
+ * 達成日を正しく残すため、セットは古いワークアウトの順に加える。
+ */
+export function addSetToDatedBests(
+  bests: DatedPersonalBests,
+  kind: ExerciseKind,
+  set: RecordSet,
+  achievedOn: string,
+): void {
+  const m = measure(kind, set);
+  const key = weightKey(set.weightKg);
+  if (isPositive(m.maxWeightKg)) {
+    bests.maxWeight = better(bests.maxWeight, m.maxWeightKg, achievedOn);
+  }
+  if (isPositive(m.estimated1rm)) {
+    bests.estimated1rm = better(bests.estimated1rm, m.estimated1rm, achievedOn);
+  }
+  if (isPositive(m.reps)) {
+    bests.repsByWeight[key] = better(
+      bests.repsByWeight[key],
+      m.reps,
+      achievedOn,
+    );
+  }
+  if (isPositive(m.duration)) {
+    bests.durationByWeight[key] = better(
+      bests.durationByWeight[key],
+      m.duration,
+      achievedOn,
+    );
+  }
+}

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ExerciseKind } from "@/lib/exercise";
 import {
   addSetToBests,
+  addSetToDatedBests,
   emptyBests,
+  emptyDatedBests,
   estimateOneRepMax,
   judgeSet,
   type RecordSet,
@@ -112,5 +114,67 @@ describe("judgeSet（F-32, F-33）", () => {
     const before = bestsOf("WEIGHT", [lift(80, 8)]);
     addSetToBests(before, "WEIGHT", lift(100, 10));
     expect(before).toEqual(bestsOf("WEIGHT", [lift(80, 8)]));
+  });
+});
+
+describe("addSetToDatedBests（F-32 自己ベスト一覧の達成日）", () => {
+  /** [達成日, セット] を古い順に加える */
+  const datedBestsOf = (kind: ExerciseKind, sets: [string, RecordSet][]) => {
+    const bests = emptyDatedBests();
+    for (const [date, set] of sets) addSetToDatedBests(bests, kind, set, date);
+    return bests;
+  };
+
+  it("重量種目は最大重量・推定 1RM・重量ごとの最大回数を、達成した日つきで持つ", () => {
+    const bests = datedBestsOf("WEIGHT", [
+      ["2026-11-01", lift(80, 8)],
+      ["2026-11-08", lift(85, 3)],
+      ["2026-11-15", lift(80, 10)],
+    ]);
+    expect(bests.maxWeight).toEqual({ value: 85, achievedOn: "2026-11-08" });
+    // 80×10 → 106.67、85×3 → 93.5
+    expect(bests.estimated1rm).toEqual({
+      value: 106.67,
+      achievedOn: "2026-11-15",
+    });
+    expect(bests.repsByWeight).toEqual({
+      "80": { value: 10, achievedOn: "2026-11-15" },
+      "85": { value: 3, achievedOn: "2026-11-08" },
+    });
+  });
+
+  it("同じ値に並んだだけでは達成日を変えない（最初に達成した日のまま）", () => {
+    const bests = datedBestsOf("WEIGHT", [
+      ["2026-11-01", lift(100, 1)],
+      ["2026-11-08", lift(100, 1)],
+    ]);
+    expect(bests.maxWeight?.achievedOn).toBe("2026-11-01");
+    expect(bests.repsByWeight["100"].achievedOn).toBe("2026-11-01");
+  });
+
+  it("自重は加重ごとの最大回数、時間種目は加重ごとの最長時間を持つ", () => {
+    const pullUps = datedBestsOf("BODYWEIGHT", [
+      ["2026-11-01", lift(null, 8)],
+      ["2026-11-08", lift(10, 5)],
+    ]);
+    expect(pullUps.maxWeight).toBeNull();
+    expect(pullUps.repsByWeight).toEqual({
+      "0": { value: 8, achievedOn: "2026-11-01" },
+      "10": { value: 5, achievedOn: "2026-11-08" },
+    });
+
+    const plank = datedBestsOf("TIMED", [["2026-11-01", hold(null, 90)]]);
+    expect(plank.durationByWeight).toEqual({
+      "0": { value: 90, achievedOn: "2026-11-01" },
+    });
+  });
+
+  it("回数のないセット・有酸素は数えない", () => {
+    expect(datedBestsOf("WEIGHT", [["2026-11-01", lift(80, 0)]])).toEqual(
+      emptyDatedBests(),
+    );
+    expect(datedBestsOf("CARDIO", [["2026-11-01", hold(null, 1800)]])).toEqual(
+      emptyDatedBests(),
+    );
   });
 });
