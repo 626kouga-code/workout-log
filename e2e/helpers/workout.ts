@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
+import { gotoPage } from "./navigation";
 
 /** 記録トップから、空のワークアウトを開始する（記録中のものがあれば再開する） */
 export async function openWorkout(page: Page): Promise<void> {
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await page
     .getByRole("button", { name: "空のワークアウトを開始" })
     .or(page.getByRole("link", { name: "記録を再開" }))
