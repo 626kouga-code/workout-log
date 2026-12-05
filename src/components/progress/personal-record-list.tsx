@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { toDisplayDate } from "@/lib/date";
 import { BODY_PART_LABELS, type ExerciseKind } from "@/lib/exercise";
 import { formatWeightKg } from "@/lib/format";
@@ -22,14 +23,26 @@ export function PersonalRecordList({
     <ul aria-label="自己ベスト" className="flex flex-col gap-2">
       {records.map((record) => (
         <li key={record.exerciseId}>
-          <PersonalRecordItem record={record} />
+          <PersonalRecordItem record={record} showGraphLink />
         </li>
       ))}
     </ul>
   );
 }
 
-function PersonalRecordItem({ record }: { record: ExercisePersonalRecords }) {
+/**
+ * 1 種目の自己ベスト。進捗トップでは閉じて並べ、開くと重量ごとの記録と「グラフを見る」が出る。
+ * 種目別グラフの画面（S-21）では開いた状態で使う。
+ */
+export function PersonalRecordItem({
+  record,
+  open = false,
+  showGraphLink = false,
+}: {
+  record: ExercisePersonalRecords;
+  open?: boolean;
+  showGraphLink?: boolean;
+}) {
   const { bests, kind } = record;
   const isTimed = kind === "TIMED";
   const byWeight = isTimed ? bests.durationByWeight : bests.repsByWeight;
@@ -38,7 +51,10 @@ function PersonalRecordItem({ record }: { record: ExercisePersonalRecords }) {
   );
 
   return (
-    <details className="rounded-xl border border-neutral-200 bg-white">
+    <details
+      open={open}
+      className="rounded-xl border border-neutral-200 bg-white"
+    >
       <summary className="flex cursor-pointer flex-col gap-1 px-4 py-3">
         <span className="flex items-baseline gap-2">
           <span className="font-bold">{record.name}</span>
@@ -102,6 +118,14 @@ function PersonalRecordItem({ record }: { record: ExercisePersonalRecords }) {
             ))}
           </tbody>
         </table>
+      )}
+      {showGraphLink && (
+        <Link
+          href={`/progress/exercises/${record.exerciseId}`}
+          className="mx-4 mb-3 inline-block text-sm text-blue-600 underline"
+        >
+          {record.name}のグラフを見る
+        </Link>
       )}
     </details>
   );

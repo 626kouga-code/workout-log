@@ -3,7 +3,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { newId } from "@/lib/id";
 import { db } from "@/server/db";
 import { PRESET_EXERCISES } from "@/server/exercises/presets";
-import { getPersonalRecords, getWeeklySummary } from "./progress-service";
+import {
+  getExerciseProgress,
+  getPersonalRecords,
+  getWeeklySummary,
+  listRecordedExercises,
+} from "./progress-service";
 
 const preset = (name: string) =>
   PRESET_EXERCISES.find((e) => e.name === name)!.id;
@@ -228,9 +233,128 @@ describe("getWeeklySummary（F-34）", () => {
   });
 });
 
+describe("getExerciseProgress（F-30）", () => {
+  it("期間内の、終了済みのワークアウトの完了したセットを日ごとにまとめる", async () => {
+    const userId = await createUser("alice");
+    const otherId = await createUser("bob");
+    await createWorkout(userId, "2026-09-01", [
+      [BENCH, [{ weightKg: 70, reps: 10 }]],
+    ]); // 3 か月より前
+    await createWorkout(userId, "2026-09-02", [
+      [BENCH, [{ weightKg: 72.5, reps: 8 }]],
+    ]); // 3 か月の最初の日
+    await createWorkout(userId, "2026-11-30", [
+      [
+        BENCH,
+        [
+          { weightKg: 80, reps: 8 },
+          { weightKg: 100, reps: 1, completed: false },
+        ],
+      ],
+      [SQUAT, [{ weightKg: 100, reps: 5 }]],
+    ]);
+    await createWorkout(
+      userId,
+      "2026-12-02",
+      [[BENCH, [{ weightKg: 90, reps: 1 }]]],
+      {
+        finished: false,
+      },
+    );
+    await createWorkout(otherId, "2026-11-30", [
+      [BENCH, [{ weightKg: 140, reps: 1 }]],
+    ]);
+
+    const progress = await getExerciseProgress(userId, BENCH, "3m", NOW);
+    expect(progress?.exercise).toEqual({
+      id: BENCH,
+      name: "ベンチプレス",
+      bodyPart: "CHEST",
+      kind: "WEIGHT",
+    });
+    expect(progress?.points).toEqual([
+      expect.objectContaining({
+        date: "2026-09-02",
+        maxWeightKg: 72.5,
+        volumeKg: 580,
+      }),
+      expect.objectContaining({
+        date: "2026-11-30",
+        maxWeightKg: 80,
+        volumeKg: 640,
+      }),
+    ]);
+
+    const all = await getExerciseProgress(userId, BENCH, "all", NOW);
+    expect(all?.points.map((p) => p.date)).toEqual([
+      "2026-09-01",
+      "2026-09-02",
+      "2026-11-30",
+    ]);
+  });
+
+  it("有酸素は距離と時間を返す", async () => {
+    const userId = await createUser("alice");
+    await createWorkout(userId, "2026-11-30", [
+      [RUNNING, [{ durationSeconds: 1800, distanceM: 5000 }]],
+    ]);
+    const progress = await getExerciseProgress(userId, RUNNING, "1m", NOW);
+    expect(progress?.points).toEqual([
+      expect.objectContaining({ distanceM: 5000, totalDurationSeconds: 1800 }),
+    ]);
+  });
+
+  it("他人が作った種目・存在しない種目なら null。記録のない種目は空の推移", async () => {
+    const userId = await createUser("alice");
+    const otherId = await createUser("bob");
+    const othersExercise = newId();
+    await db.exercise.create({
+      data: {
+        id: othersExercise,
+        userId: otherId,
+        name: "秘密の種目",
+        bodyPart: "ARMS",
+        kind: "WEIGHT",
+      },
+    });
+    expect(
+      await getExerciseProgress(userId, othersExercise, "all", NOW),
+    ).toBeNull();
+    expect(await getExerciseProgress(userId, newId(), "all", NOW)).toBeNull();
+    expect(
+      (await getExerciseProgress(userId, SQUAT, "all", NOW))?.points,
+    ).toEqual([]);
+  });
+});
+
+describe("listRecordedExercises・getPersonalRecords の種目の絞り込み", () => {
+  it("記録のある種目を部位順に返し（有酸素も含む）、自己ベストは指定した種目だけにできる", async () => {
+    const userId = await createUser("alice");
+    await createWorkout(userId, "2026-11-30", [
+      [RUNNING, [{ durationSeconds: 1800, distanceM: 5000 }]],
+      [SQUAT, [{ weightKg: 100, reps: 5 }]],
+      [BENCH, [{ weightKg: 80, reps: 8 }]],
+      [PLANK, [{ durationSeconds: 60, completed: false }]],
+    ]);
+    await createWorkout(userId, "2026-12-01", [[PULL_UP, [{ reps: 10 }]]], {
+      finished: false,
+    });
+
+    const recorded = await listRecordedExercises(userId);
+    expect(recorded.map((e) => e.name)).toEqual([
+      "ベンチプレス",
+      "スクワット",
+      "ランニング",
+    ]);
+
+    const squat = await getPersonalRecords(userId, SQUAT);
+    expect(squat.map((r) => r.name)).toEqual(["スクワット"]);
+  });
+});
+
 describe("集計の性能（非機能要件：3 年分で 1 秒以内）", () => {
   it(
-    "500 ワークアウト・2 万セットで、自己ベスト一覧と週間サマリーがそれぞれ 1 秒以内に返る",
+    "500 ワークアウト・2 万セットで、自己ベスト一覧・週間サマリー・種目別グラフの画面がそれぞれ 1 秒以内に返る",
     { timeout: 120_000 },
     async () => {
       const userId = await createUser("heavy");
@@ -298,8 +422,21 @@ describe("集計の性能（非機能要件：3 年分で 1 秒以内）", () =>
 
       expect(records).toHaveLength(exerciseIds.length);
       expect(summary.weeks.some((w) => w.trainingDays > 0)).toBe(true);
+      // 種目別グラフの画面（S-21）で使う集計をまとめて（期間は「すべて」）
+      started = performance.now();
+      const [progress, recorded, benchRecords] = await Promise.all([
+        getExerciseProgress(userId, BENCH, "all", NOW),
+        listRecordedExercises(userId),
+        getPersonalRecords(userId, BENCH),
+      ]);
+      const graphMs = performance.now() - started;
+
+      expect(progress?.points).toHaveLength(500);
+      expect(recorded).toHaveLength(exerciseIds.length);
+      expect(benchRecords).toHaveLength(1);
       expect(recordsMs).toBeLessThan(1000);
       expect(summaryMs).toBeLessThan(1000);
+      expect(graphMs).toBeLessThan(1000);
     },
   );
 });

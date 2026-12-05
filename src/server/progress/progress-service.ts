@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@/generated/prisma/client";
 import { jstToday } from "@/lib/date";
 import { BODY_PARTS, type BodyPart, type ExerciseKind } from "@/lib/exercise";
 import {
@@ -7,6 +8,13 @@ import {
   type DatedPersonalBests,
   type RecordSet,
 } from "@/lib/personal-records";
+import {
+  progressRangeStart,
+  summarizeProgress,
+  type ProgressPoint,
+  type ProgressRange,
+  type ProgressSet,
+} from "@/lib/exercise-progress";
 import {
   recentWeekStarts,
   summarizeWeeks,
@@ -17,9 +25,17 @@ import {
 import { db } from "@/server/db";
 
 /**
- * 進捗トップ（S-20）の集計（docs/06「集計処理」）。
+ * 進捗トップ（S-20）と種目別グラフ（S-21）の集計（docs/06「集計処理」）。
  * 集計結果のテーブルは持たず、その都度セットから集計する（docs/05）。
  */
+
+/** 種目の情報（グラフの種目の選択・見出しに使う） */
+export type ProgressExercise = {
+  id: string;
+  name: string;
+  bodyPart: BodyPart;
+  kind: ExerciseKind;
+};
 
 /** 自己ベスト一覧（F-32）の 1 種目 */
 export type ExercisePersonalRecords = {
@@ -43,9 +59,11 @@ const toDateOnly = (date: string) => new Date(`${date}T00:00:00.000Z`);
 /**
  * 種目ごとの自己ベストと達成日。終了済みのワークアウトの完了したセットだけから作る
  * （PR の判定 getCurrentBests と同じ条件）。有酸素は対象外。並びは部位順 → 名前順。
+ * exerciseId を渡すと、その種目だけにする（種目別グラフの画面）。
  */
 export async function getPersonalRecords(
   userId: string,
+  exerciseId?: string,
 ): Promise<ExercisePersonalRecords[]> {
   // 3 年分（2 万セット）でも 1 秒以内に返すため（非機能要件）、入れ子の findMany ではなく
   // JOIN 1 回でセットの値だけを取る（種目名などは種目ごとに 1 回だけ別に取る）。
@@ -63,6 +81,7 @@ export async function getPersonalRecords(
     WHERE w.user_id = ${userId}
       AND w.finished_at IS NOT NULL
       AND s.completed_at IS NOT NULL
+      ${exerciseId ? Prisma.sql`AND we.exercise_id = ${exerciseId}` : Prisma.empty}
     ORDER BY w.started_at, w.id`;
 
   const exercises = await db.exercise.findMany({
@@ -93,11 +112,18 @@ export async function getPersonalRecords(
 
   return [...byExercise.values()]
     .filter((item) => hasAnyRecord(item.bests))
-    .sort(
-      (a, b) =>
-        BODY_PARTS.indexOf(a.bodyPart) - BODY_PARTS.indexOf(b.bodyPart) ||
-        a.name.localeCompare(b.name, "ja"),
-    );
+    .sort(byBodyPartThenName);
+}
+
+/** 部位の表示順 → 名前順 */
+function byBodyPartThenName(
+  a: { bodyPart: BodyPart; name: string },
+  b: { bodyPart: BodyPart; name: string },
+): number {
+  return (
+    BODY_PARTS.indexOf(a.bodyPart) - BODY_PARTS.indexOf(b.bodyPart) ||
+    a.name.localeCompare(b.name, "ja")
+  );
 }
 
 /** 重量・回数が 0 だけのセットしかない種目は、一覧に出さない */
@@ -149,4 +175,88 @@ export async function getWeeklySummary(
     ),
   }));
   return summarizeWeeks(summaryWorkouts, weekStarts);
+}
+
+/**
+ * 記録のある種目（終了済みのワークアウトに完了したセットがあるもの）。部位順 → 名前順。
+ * 種目別グラフの画面で、ほかの種目に切り替える選択肢にする。有酸素も含む。
+ */
+export async function listRecordedExercises(
+  userId: string,
+): Promise<ProgressExercise[]> {
+  const rows = await db.$queryRaw<{ exerciseId: string }[]>`
+    SELECT DISTINCT we.exercise_id AS exerciseId
+    FROM workout_sets s
+    JOIN workout_exercises we ON we.id = s.workout_exercise_id
+    JOIN workouts w ON w.id = we.workout_id
+    WHERE w.user_id = ${userId}
+      AND w.finished_at IS NOT NULL
+      AND s.completed_at IS NOT NULL`;
+  if (rows.length === 0) return [];
+  const exercises = await db.exercise.findMany({
+    where: { id: { in: rows.map((row) => row.exerciseId) } },
+    select: { id: true, name: true, bodyPart: true, kind: true },
+  });
+  return exercises.map(toProgressExercise).sort(byBodyPartThenName);
+}
+
+/** 種目別グラフ（F-30）のデータ */
+export type ExerciseProgress = {
+  exercise: ProgressExercise;
+  points: ProgressPoint[];
+};
+
+/**
+ * 種目の、期間内の日ごとの推移（F-30）。終了済みのワークアウトの完了したセットだけ。
+ * 本人から見えない種目（他人が作った種目）や、存在しない種目なら null。
+ */
+export async function getExerciseProgress(
+  userId: string,
+  exerciseId: string,
+  range: ProgressRange,
+  now: Date = new Date(),
+): Promise<ExerciseProgress | null> {
+  const exercise = await db.exercise.findFirst({
+    where: { id: exerciseId, OR: [{ userId: null }, { userId }] },
+    select: { id: true, name: true, bodyPart: true, kind: true },
+  });
+  if (!exercise) return null;
+
+  const start = progressRangeStart(jstToday(now), range);
+  // 3 年分でも 1 秒以内に返すため、JOIN 1 回でセットの値だけを取る（getPersonalRecords と同じ）
+  const sets = await db.$queryRaw<ProgressSet[]>`
+    SELECT
+      CAST(s.weight_kg AS DOUBLE) AS weightKg,
+      s.reps AS reps,
+      s.duration_seconds AS durationSeconds,
+      s.distance_m AS distanceM,
+      DATE_FORMAT(w.performed_on, '%Y-%m-%d') AS performedOn
+    FROM workout_sets s
+    JOIN workout_exercises we ON we.id = s.workout_exercise_id
+    JOIN workouts w ON w.id = we.workout_id
+    WHERE w.user_id = ${userId}
+      AND we.exercise_id = ${exerciseId}
+      AND w.finished_at IS NOT NULL
+      AND s.completed_at IS NOT NULL
+      ${start ? Prisma.sql`AND w.performed_on >= ${start}` : Prisma.empty}`;
+
+  const progressExercise = toProgressExercise(exercise);
+  return {
+    exercise: progressExercise,
+    points: summarizeProgress(progressExercise.kind, sets),
+  };
+}
+
+function toProgressExercise(exercise: {
+  id: string;
+  name: string;
+  bodyPart: string;
+  kind: string;
+}): ProgressExercise {
+  return {
+    id: exercise.id,
+    name: exercise.name,
+    bodyPart: exercise.bodyPart as BodyPart,
+    kind: exercise.kind as ExerciseKind,
+  };
 }
