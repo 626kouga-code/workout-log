@@ -27,7 +27,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `GET /api/timeline/home/new-count?since=<id>` `GET /api/timeline/explore/new-count?since=<id>` | 新着件数（`since` より新しい、自分以外の投稿の数。30 秒ごとに取得する。F-57） |
 | 投稿 | `GET /api/users/[handle]/posts` | プロフィールの投稿一覧の続き |
 | 記録 | `GET /api/workouts?cursor=&exerciseId=&bodyPart=` | 履歴リストの続き（本人のみ） |
-| 画像 | `POST /api/uploads/post-images`（multipart、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する |
+| 画像 | `POST /api/uploads/post-images`（multipart の `file`、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す（201 `{ id, width, height }`）。メールアドレスの確認が必要。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する（定期実行の仕組みがないので、アップロードの応答のあとに `after()` で全ユーザー分から最大 50 件、主キーで消す。本番は S3 のライフサイクルルールも併用） |
+| | `GET /api/images/[id]?size=thumb|display` | 画像の表示。画面にはこの変わらない URL を書き、開かれたら署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: private, max-age=300`）。投稿前の画像は本人だけ、投稿済みはログイン中のユーザー。それ以外は 404 |
 | | `POST /api/uploads/avatar`（multipart） | アイコン画像のアップロード |
 | 通知 | `GET /api/notifications` | 通知一覧の続き |
 | | `GET /api/notifications/unread-count` | 未読数（60 秒ごとに取得） |

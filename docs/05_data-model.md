@@ -288,7 +288,9 @@ erDiagram
 | 並び順 | sort_order | SMALLINT | ○ | 0〜3 |
 | 作成日時 | created_at | DATETIME(3) | ○ | 投稿に使われないまま 24 時間たった画像の削除に使う |
 
-- (投稿ID, 並び順) で一意
+- (投稿ID, 並び順) で一意（投稿前は投稿ID が NULL なので、何枚でも置ける）。(投稿ID, 作成日時) に索引（使われなかった画像の掃除用）
+- S3 上の場所は `post-images/{ユーザーID}/{画像ID}/display.webp`・`thumb.webp`（ユーザーごとにまとめ、退会のときに消しやすくする）
+- 投稿（posts）は #22 で作る。それまでは投稿ID に外部キーを付けない
 
 ### コメント（comments）
 
