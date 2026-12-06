@@ -61,6 +61,13 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      # 画像の結合テスト（#21）で、表示用・サムネイルが保存されることを確かめる
+      s3mock:
+        image: adobe/s3mock:5.2
+        ports:
+          - 9090:9090
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: workout-log-local
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
