@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signUp } from "./helpers/auth";
 import { openPickerAndSearch } from "./helpers/workout";
+import { gotoPage } from "./helpers/navigation";
 
 /** ベンチプレス 60kg×10 を 3 セットのメニュー「胸の日」を作る */
 async function createChestDay(page: Page) {
@@ -17,7 +18,7 @@ async function createChestDay(page: Page) {
 
 /** 記録トップの「メニューから開始」で胸の日を始める */
 async function startChestDay(page: Page) {
-  await page.goto("/workouts");
+  await gotoPage(page, "/workouts");
   await page.getByRole("button", { name: "胸の日を開始" }).click();
   await expect(page).toHaveURL("/workouts/current");
 }
