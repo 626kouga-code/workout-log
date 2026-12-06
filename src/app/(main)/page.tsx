@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PagePlaceholder } from "@/components/page-placeholder";
@@ -15,5 +16,17 @@ export default function HomePage() {
 async function Home() {
   const user = await getCurrentUser();
   if (!user) redirect("/explore");
-  return <PagePlaceholder title="ホーム" issue="#23 タイムライン" />;
+  return (
+    <>
+      <PagePlaceholder title="ホーム" issue="#23 タイムライン" />
+      <div className="mx-auto max-w-2xl px-4">
+        <Link
+          href="/posts/new"
+          className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 font-bold text-white"
+        >
+          投稿する
+        </Link>
+      </div>
+    </>
+  );
 }

@@ -28,7 +28,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | 投稿 | `GET /api/users/[handle]/posts` | プロフィールの投稿一覧の続き |
 | 記録 | `GET /api/workouts?cursor=&exerciseId=&bodyPart=` | 履歴リストの続き（本人のみ） |
 | 画像 | `POST /api/uploads/post-images`（multipart の `file`、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す（201 `{ id, width, height }`）。メールアドレスの確認が必要。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する（定期実行の仕組みがないので、アップロードの応答のあとに `after()` で全ユーザー分から最大 50 件、主キーで消す。本番は S3 のライフサイクルルールも併用） |
-| | `GET /api/images/[id]?size=thumb|display` | 画像の表示。画面にはこの変わらない URL を書き、開かれたら署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: private, max-age=300`）。投稿前の画像は本人だけ、投稿済みはログイン中のユーザー。それ以外は 404 |
+| | `GET /api/images/[id]?size=thumb|display` | 画像の表示。画面にはこの変わらない URL を書き、開かれたら署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: private, max-age=300`）。投稿前の画像は本人だけ、投稿済みは投稿と同じく誰でも（未ログインでも）見られる。それ以外は 404 |
 | | `POST /api/uploads/avatar`（multipart） | アイコン画像のアップロード |
 | 通知 | `GET /api/notifications` | 通知一覧の続き |
 | | `GET /api/notifications/unread-count` | 未読数（60 秒ごとに取得） |
@@ -54,8 +54,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `deleteRoutineAction` | メニューの削除（項目も消える。これまでの記録は消えない） |
 | 体重 | `upsertBodyWeight` `deleteBodyWeight` | 体重の記録（同じ日は上書き）・削除 |
 | | `updateTargetWeight({ targetWeightKg })` | 目標体重の設定・解除（null で解除。F-42） |
-| 投稿 | `createPost({ body, imageIds, workoutId? })` | 投稿の作成。workoutId は本人の終了済みワークアウトに限る |
-| | `deletePost` | 投稿の削除（画像も S3 から削除する） |
+| 投稿 | `createPost({ body, imageIds, workoutId? })` | 投稿の作成。メールアドレスの確認が必要。imageIds は本人の・まだ投稿に使われていない画像に限る（1 枚でも違えば投稿ごと取り消す）。並び順は指定どおり。workoutId は本人の終了済みワークアウトに限る |
+| | `deletePost` | 投稿の削除（本人のみ。画像の行は外部キーで一緒に消え、S3 のファイルはそのあとに消す。添付したワークアウトは消さない） |
 | いいね | `likePost` `unlikePost` | いいね・取り消し（冪等。`{ liked, likeCount }` を返す） |
 | コメント | `createComment({ postId, body, parentId? })` `deleteComment` | コメント・返信の作成、削除 |
 | フォロー | `follow` `unfollow` | フォロー・解除（冪等） |

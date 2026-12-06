@@ -35,10 +35,10 @@ describe("GET /api/images/[id]", () => {
     expect(getPostImageUrl).toHaveBeenLastCalledWith("user-1", ID, "display");
   });
 
-  it("ログインしていなければ 401", async () => {
+  it("ログインしていなくても転送する（見られるかはサービスが決める。投稿済みなら見られる）", async () => {
     getCurrentUser.mockResolvedValue(null);
-    expect((await call(ID)).status).toBe(401);
-    expect(getPostImageUrl).not.toHaveBeenCalled();
+    expect((await call(ID)).status).toBe(302);
+    expect(getPostImageUrl).toHaveBeenCalledWith(null, ID, "display");
   });
 
   it("ID の形でない・見られない画像は 404", async () => {

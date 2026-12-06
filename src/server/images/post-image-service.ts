@@ -101,11 +101,11 @@ export async function purgeUnusedPostImages(
 
 /**
  * 画面で見せる画像の、期限つきの URL。
- * 投稿前の画像は本人だけ、投稿済みの画像はログイン中のユーザーなら見られる（公開範囲の細かい扱いは #22）。
- * それ以外・存在しない画像は、区別せずに NOT_FOUND にする。
+ * 投稿前の画像は本人だけ。投稿済みの画像は投稿と同じく誰でも（未ログインでも）見られる（#22）。
+ * それ以外・存在しない画像は、区別せずに NOT_FOUND にする。未ログインなら viewerId は null。
  */
 export async function getPostImageUrl(
-  userId: string,
+  viewerId: string | null,
   imageId: string,
   size: ImageSize,
 ): Promise<string> {
@@ -118,7 +118,7 @@ export async function getPostImageUrl(
       thumbnailKey: true,
     },
   });
-  if (!image || (image.postId === null && image.userId !== userId)) {
+  if (!image || (image.postId === null && image.userId !== viewerId)) {
     throw new AppError("NOT_FOUND", IMAGE_NOT_FOUND);
   }
   return getSignedObjectUrl(

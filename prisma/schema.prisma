@@ -36,6 +36,7 @@ model User {
   routines           Routine[]
   bodyWeights        BodyWeight[]
   postImages         PostImage[]
+  posts              Post[]
 
   @@map("users")
 }
@@ -107,6 +108,8 @@ model Workout {
 
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   exercises WorkoutExercise[]
+  /// このワークアウトを添付した投稿（ワークアウトを消しても投稿は残り、添付だけ外れる）
+  posts     Post[]
 
   @@index([userId, performedOn])
   @@index([userId, finishedAt])
@@ -232,7 +235,7 @@ model BodyWeight {
 }
 
 /// 投稿画像（post_images）。アップロード直後は post_id が NULL（まだ投稿に使われていない）。
-/// 24 時間たっても投稿に使われなければ削除する。posts テーブル（#22）ができたら post_id に外部キーを付ける
+/// 24 時間たっても投稿に使われなければ削除する。投稿を消すと行も消える（S3 のファイルはアプリが消す）
 model PostImage {
   id           String   @id @db.Char(36)
   /// まだ投稿に使われていない間は NULL
@@ -250,10 +253,31 @@ model PostImage {
   sortOrder    Int      @default(0) @map("sort_order") @db.SmallInt
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@unique([postId, sortOrder])
   @@index([userId])
   @@index([postId, createdAt])
   @@map("post_images")
+}
+
+/// 投稿（posts）。F-50〜F-54。投稿の編集はできない
+model Post {
+  id        String   @id @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  /// 本文（1〜280 文字。画像かワークアウトがあれば空文字でもよい）
+  body      String   @default("") @db.VarChar(280)
+  /// 添付したワークアウト（ワークアウトが削除されたら NULL にする）
+  workoutId String?  @map("workout_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout Workout?    @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+  images  PostImage[]
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([workoutId])
+  @@map("posts")
 }

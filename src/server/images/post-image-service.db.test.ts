@@ -63,6 +63,13 @@ async function createUser(handle: string): Promise<string> {
   return id;
 }
 
+/** 画像を付ける先の投稿（中身は問わない） */
+async function createPost(userId: string): Promise<string> {
+  const id = newId();
+  await db.post.create({ data: { id, userId, body: "テスト" } });
+  return id;
+}
+
 describe("processImage（F-51：形式の判定・Exif の除去・縮小）", () => {
   it.each(["jpeg", "png", "webp"] as const)(
     "%s は受け付け、WebP にする",
@@ -188,7 +195,7 @@ describe("purgeUnusedPostImages（24 時間たっても使われなかった画�
     });
     await db.postImage.update({
       where: { id: used.id },
-      data: { createdAt: hoursAgo(48), postId: newId() },
+      data: { createdAt: hoursAgo(48), postId: await createPost(userId) },
     });
     const oldRow = await db.postImage.findUniqueOrThrow({
       where: { id: old.id },
@@ -241,18 +248,24 @@ describe("getPostImageUrl（表示）", () => {
     expect(response.status).toBe(200);
 
     await expectAppError(getPostImageUrl(bob, id, "thumb"), "NOT_FOUND");
+    await expectAppError(getPostImageUrl(null, id, "thumb"), "NOT_FOUND");
     await expectAppError(getPostImageUrl(alice, newId(), "thumb"), "NOT_FOUND");
   });
 
-  it("投稿済みの画像は、ほかのユーザーも見られる", async () => {
+  it("投稿済みの画像は、ほかのユーザーも未ログインでも見られる", async () => {
     const alice = await createUser("alice");
     const bob = await createUser("bob");
     const { id } = await uploadPostImage(
       alice,
       await makeImage(100, 100, "png"),
     );
-    await db.postImage.update({ where: { id }, data: { postId: newId() } });
+    await db.postImage.update({
+      where: { id },
+      data: { postId: await createPost(alice) },
+    });
     const url = await getPostImageUrl(bob, id, "display");
     expect(new URL(url).pathname).toMatch(/\/display\.webp$/);
+    const guest = await getPostImageUrl(null, id, "thumb");
+    expect(new URL(guest).pathname).toMatch(/\/thumb\.webp$/);
   });
 });
