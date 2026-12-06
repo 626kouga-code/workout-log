@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
+import { verificationLink } from "./mailpit";
 
 export type TestUser = {
   email: string;
@@ -44,4 +45,19 @@ export async function logIn(page: Page, user: TestUser): Promise<void> {
   await page.getByLabel("メールアドレス").fill(user.email);
   await page.getByLabel("パスワード").fill(user.password);
   await page.getByRole("button", { name: "ログイン" }).click();
+}
+
+/**
+ * 登録して、確認メールのリンクからメールアドレスの確認まで済ませる（投稿などの SNS の操作に必要。F-02）。
+ * 確認したあとはホームが開いた状態にする。
+ */
+export async function signUpVerified(page: Page): Promise<TestUser> {
+  const user = await signUp(page);
+  await page.goto(await verificationLink(user.email));
+  await page.getByRole("button", { name: "メールアドレスを確認する" }).click();
+  await expect(
+    page.getByRole("heading", { name: "メールアドレスを確認しました" }),
+  ).toBeVisible();
+  await page.goto("/");
+  return user;
 }

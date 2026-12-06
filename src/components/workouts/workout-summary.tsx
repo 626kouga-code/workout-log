@@ -1,6 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { flushOutbox } from "@/client/workouts/outbox";
 import { summarizeWorkout } from "@/client/workouts/summary";
 import { useAutoSync } from "@/client/workouts/use-auto-sync";
 import { useWorkout, type WorkoutView } from "@/client/workouts/use-workout";
@@ -81,12 +83,15 @@ export function WorkoutSummaryView({ userId }: { userId: string }) {
           記録に戻る
         </OfflineSafeLink>
       ) : (
-        <OfflineSafeLink
-          href="/workouts"
-          className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 font-bold text-white"
-        >
-          記録トップへ
-        </OfflineSafeLink>
+        <>
+          <PostButton workoutId={workout.id} />
+          <OfflineSafeLink
+            href="/workouts"
+            className="flex min-h-11 items-center justify-center rounded-lg border border-blue-600 font-bold text-blue-600"
+          >
+            記録トップへ
+          </OfflineSafeLink>
+        </>
       )}
     </main>
   );
@@ -126,5 +131,51 @@ function PersonalRecordList({ view }: { view: WorkoutView }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * 「投稿する」（F-52）：このワークアウトを添付した状態で投稿画面を開く。
+ * 投稿画面はサーバーの記録から添付の候補を出すので、送信待ちを送り終えてから移る。
+ */
+function PostButton({ workoutId }: { workoutId: string }) {
+  const router = useRouter();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const open = async () => {
+    setError(null);
+    if (!navigator.onLine) {
+      setError("圏外では投稿できません。通信できるところで開いてください");
+      return;
+    }
+    setOpening(true);
+    const result = await flushOutbox();
+    if (result === "failed") {
+      setOpening(false);
+      setError("記録を送れませんでした。時間をおいてやり直してください");
+      return;
+    }
+    router.push(`/posts/new?workoutId=${encodeURIComponent(workoutId)}`);
+    // 離れた画面は隠して残る（Activity）ので、戻ったときに押せるよう戻しておく
+    setOpening(false);
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={open}
+        disabled={opening}
+        className="min-h-11 rounded-lg bg-blue-600 font-bold text-white disabled:opacity-50"
+      >
+        {opening ? "記録を送っています…" : "このワークアウトを投稿する"}
+      </button>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

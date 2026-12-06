@@ -10,6 +10,8 @@ const MEMBER_PATHS = [
   "/progress",
   "/notifications",
   "/profile",
+  // 投稿作成だけ。投稿詳細（/posts/[id]）はログインしていなくても見られる
+  "/posts/new",
 ];
 
 const matches = (pathname: string, base: string) =>
