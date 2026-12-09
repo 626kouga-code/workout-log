@@ -1,12 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePostAction } from "@/server/posts/actions";
+import { TIMELINE_QUERY_KEY } from "./timeline";
 
 /** 自分の投稿の削除（F-53）。確認してから消し、ホームへ戻る */
 export function DeletePostButton({ postId }: { postId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -18,6 +21,8 @@ export function DeletePostButton({ postId }: { postId: string }) {
         setError(result.error.message);
         return;
       }
+      // 消した投稿がタイムラインに残らないように
+      void queryClient.invalidateQueries({ queryKey: TIMELINE_QUERY_KEY });
       router.push("/");
     });
 

@@ -4,24 +4,18 @@ import {
   PERSONAL_RECORD_LABELS,
   type PersonalRecordType,
 } from "@/lib/personal-records";
-import { summarizeCardSets } from "@/lib/workout-card";
 import {
-  completedSets,
-  durationMinutes,
-  totalVolumeKg,
-} from "@/lib/workout-stats";
+  buildWorkoutCardSummary,
+  type WorkoutCardSummary,
+} from "@/lib/workout-card";
 import { getWorkoutDetail } from "@/server/workouts/edit-service";
 import { judgePersonalRecords } from "@/server/workouts/personal-records";
 
-/** 投稿に添付したワークアウトのカード（F-52） */
-export type WorkoutCard = {
-  id: string;
-  /** 実施日（日本時間の日付 "YYYY-MM-DD"） */
-  performedOn: string;
-  durationMinutes: number;
-  volumeKg: number;
-  /** 完了したセットがある種目だけ（記録した順） */
-  exercises: { name: string; summary: string }[];
+/**
+ * 投稿詳細に出すワークアウトのカード（F-52）。簡易版（タイムライン用）に、
+ * そのワークアウトで更新した自己ベストを足したもの。
+ */
+export type WorkoutCard = WorkoutCardSummary & {
   /** そのワークアウトで更新した自己ベスト（種目ごと） */
   personalRecords: { exerciseName: string; types: PersonalRecordType[] }[];
 };
@@ -42,33 +36,14 @@ export async function getWorkoutCard(
     throw error;
   }
 
-  const exercises = detail.exercises.map((exercise) => ({
-    ...exercise,
-    sets: completedSets(
-      exercise.sets.map((set) => ({
-        ...set,
-        completedAt: set.completed ? detail.finishedAt : null,
-      })),
-    ),
-  }));
-  const allSets = exercises.flatMap((exercise) => exercise.sets);
-  const records = await judgePersonalRecords(
-    ownerId,
-    allSets.map((set) => set.id),
+  const completedSetIds = detail.exercises.flatMap((exercise) =>
+    exercise.sets.filter((set) => set.completed).map((set) => set.id),
   );
+  const records = await judgePersonalRecords(ownerId, completedSetIds);
 
   return {
-    id: detail.id,
-    performedOn: detail.performedOn,
-    durationMinutes: durationMinutes(detail.startedAt, detail.finishedAt) ?? 0,
-    volumeKg: totalVolumeKg(allSets),
-    exercises: exercises
-      .filter((exercise) => exercise.sets.length > 0)
-      .map((exercise) => ({
-        name: exercise.name,
-        summary: summarizeCardSets(exercise.kind, exercise.sets),
-      })),
-    personalRecords: exercises.flatMap((exercise) => {
+    ...buildWorkoutCardSummary(detail),
+    personalRecords: detail.exercises.flatMap((exercise) => {
       const types = new Set(
         records
           .filter((r) => r.workoutExerciseId === exercise.id)

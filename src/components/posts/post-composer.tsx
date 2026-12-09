@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { FormError } from "@/components/form/field";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/validation/post";
 import { createPostAction } from "@/server/posts/actions";
 import type { PostableWorkout } from "@/server/posts/post-service";
+import { TIMELINE_QUERY_KEY } from "./timeline";
 
 type UploadedImage = { id: string; width: number; height: number };
 
@@ -50,6 +52,7 @@ export function PostComposer({
   initialWorkoutId: string | null;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [body, setBody] = useState("");
@@ -104,6 +107,8 @@ export function PostComposer({
       setError(result.error.message);
       return;
     }
+    // 戻ったときのタイムラインに、今の投稿が出るように
+    void queryClient.invalidateQueries({ queryKey: TIMELINE_QUERY_KEY });
     router.push(`/posts/${result.data.id}`);
   };
 
