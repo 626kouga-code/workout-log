@@ -7,6 +7,7 @@ import {
   type WorkoutCardSummary,
 } from "@/lib/workout-card";
 import { db } from "@/server/db";
+import { getReactions, type PostReactions } from "./reaction-service";
 
 /**
  * タイムライン（F-55〜F-57）。
@@ -28,6 +29,8 @@ export type TimelinePost = {
   images: { id: string; width: number; height: number }[];
   /** 添付したワークアウトの簡易カード。添付なしなら null */
   workout: WorkoutCardSummary | null;
+  /** いいね数・コメント数・見ている人がいいね済みか（F-60） */
+  reactions: PostReactions;
 };
 
 /** ホーム：自分とフォロー中のユーザー */
@@ -41,13 +44,15 @@ export async function listHomeTimeline(
   userId: string,
   page: PageParams,
 ): Promise<Page<TimelinePost>> {
-  return listTimeline(homeAuthors(userId), page);
+  return listTimeline(homeAuthors(userId), page, userId);
 }
 
+/** 全体：全ユーザー。未ログインなら viewerId は null */
 export async function listExploreTimeline(
   page: PageParams,
+  viewerId: string | null,
 ): Promise<Page<TimelinePost>> {
-  return listTimeline({}, page);
+  return listTimeline({}, page, viewerId);
 }
 
 /**
@@ -73,6 +78,7 @@ export async function countNewPosts(
 async function listTimeline(
   where: Prisma.PostWhereInput,
   { cursor, limit }: PageParams,
+  viewerId: string | null,
 ): Promise<Page<TimelinePost>> {
   const rows = await db.post.findMany({
     where: { ...where, ...(cursor && { id: { lt: cursor } }) },
@@ -91,9 +97,15 @@ async function listTimeline(
     },
   });
   const page = toPage(rows, limit, (row) => row.id);
-  const cards = await loadWorkoutCards(
-    page.items.flatMap((row) => (row.workoutId ? [row.workoutId] : [])),
-  );
+  const [cards, reactions] = await Promise.all([
+    loadWorkoutCards(
+      page.items.flatMap((row) => (row.workoutId ? [row.workoutId] : [])),
+    ),
+    getReactions(
+      page.items.map((row) => row.id),
+      viewerId,
+    ),
+  ]);
   return {
     nextCursor: page.nextCursor,
     items: page.items.map((row) => ({
@@ -103,6 +115,7 @@ async function listTimeline(
       author: row.user,
       images: row.images,
       workout: row.workoutId ? (cards.get(row.workoutId) ?? null) : null,
+      reactions: reactions.get(row.id)!,
     })),
   };
 }

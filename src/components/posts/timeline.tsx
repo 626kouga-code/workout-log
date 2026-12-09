@@ -12,6 +12,7 @@ import type {
   TimelinePost,
   TimelineScope,
 } from "@/server/posts/timeline-service";
+import type { ViewerStatus } from "./like-button";
 import { PostCard } from "./post-card";
 
 /** タイムラインの TanStack Query のキー。投稿・削除したら、このキーを無効にして取り直す */
@@ -59,10 +60,13 @@ export function Timeline({
   scope,
   initialPage,
   emptyMessage,
+  viewer,
 }: {
   scope: TimelineScope;
   initialPage: Page<TimelinePost>;
   emptyMessage: React.ReactNode;
+  /** 見ている人の状態（いいねボタンの出し分け） */
+  viewer: ViewerStatus;
 }) {
   const queryClient = useQueryClient();
   const queryKey = [...TIMELINE_QUERY_KEY, scope];
@@ -132,7 +136,7 @@ export function Timeline({
         <ul aria-label={LABELS[scope]} className="flex flex-col gap-3">
           {items.map((post) => (
             <li key={post.id}>
-              <PostCard post={post} />
+              <PostCard post={post} viewer={viewer} />
             </li>
           ))}
         </ul>

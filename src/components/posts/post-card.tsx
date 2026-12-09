@@ -1,13 +1,21 @@
 import Link from "next/link";
 import { toDisplayDate, toJstDate, toJstTime } from "@/lib/date";
 import type { TimelinePost } from "@/server/posts/timeline-service";
+import { LikeButton, type ViewerStatus } from "./like-button";
 import { WorkoutCard } from "./workout-card";
 
 /**
  * タイムラインの投稿 1 件（F-55・F-56）。投稿者・日時・本文・画像のサムネイル・ワークアウトの簡易カード。
- * 全体が投稿詳細へのリンク（画像の拡大・自己ベスト・削除は詳細で）。
+ * 本文の部分が投稿詳細へのリンク（画像の拡大・自己ベスト・コメントを書く・削除は詳細で）。
+ * 下の段に、いいね（押せる）とコメント数。ボタンをリンクの中に入れないよう分ける。
  */
-export function PostCard({ post }: { post: TimelinePost }) {
+export function PostCard({
+  post,
+  viewer,
+}: {
+  post: TimelinePost;
+  viewer: ViewerStatus;
+}) {
   const createdAt = new Date(post.createdAt);
   const columns = post.images.length === 1 ? "grid-cols-1" : "grid-cols-2";
   return (
@@ -58,6 +66,24 @@ export function PostCard({ post }: { post: TimelinePost }) {
         )}
         {post.workout && <WorkoutCard workout={post.workout} />}
       </Link>
+      <footer className="flex items-center gap-2 border-t border-neutral-100 px-2 py-1">
+        <LikeButton
+          // 取り直してサーバーの数が変わったら、表示もそれに合わせる
+          key={`${post.reactions.likeCount}-${post.reactions.likedByMe}`}
+          postId={post.id}
+          initialCount={post.reactions.likeCount}
+          initialLiked={post.reactions.likedByMe}
+          viewer={viewer}
+        />
+        <Link
+          href={`/posts/${post.id}#comments-heading`}
+          aria-label={`コメント ${post.reactions.commentCount} 件`}
+          className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm text-neutral-600 hover:bg-neutral-100"
+        >
+          <span aria-hidden="true">💬</span>
+          <span className="tabular-nums">{post.reactions.commentCount}</span>
+        </Link>
+      </footer>
     </article>
   );
 }

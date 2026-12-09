@@ -50,10 +50,10 @@ describe("GET /api/timeline/home・/explore（F-55・F-56）", () => {
     getCurrentUser.mockResolvedValue(null);
     const res = await explore.GET(req("/api/timeline/explore"));
     expect(res.status).toBe(200);
-    expect(listExploreTimeline).toHaveBeenCalledWith({
-      cursor: null,
-      limit: 20,
-    });
+    expect(listExploreTimeline).toHaveBeenCalledWith(
+      { cursor: null, limit: 20 },
+      null,
+    );
   });
 
   it("カーソルが ID の形でなければ 400", async () => {

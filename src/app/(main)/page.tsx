@@ -44,6 +44,7 @@ async function HomeTimeline() {
   return (
     <Timeline
       scope="home"
+      viewer={user.emailVerified ? "verified" : "unverified"}
       initialPage={initialPage}
       emptyMessage={
         <>

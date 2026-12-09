@@ -5,6 +5,12 @@ import type { PostData } from "@/lib/validation/post";
 import { assertEmailVerified } from "@/server/auth/email-verification";
 import { db } from "@/server/db";
 import { deleteObjects } from "@/server/storage/s3";
+import {
+  getReactions,
+  listComments,
+  type CommentThread,
+  type PostReactions,
+} from "./reaction-service";
 import { getWorkoutCard, type WorkoutCard } from "./workout-card";
 
 /**
@@ -29,6 +35,10 @@ export type PostDetail = {
   workout: WorkoutCard | null;
   /** 見ている人の投稿か（削除ボタンを出す） */
   isMine: boolean;
+  /** いいね数・コメント数・見ている人がいいね済みか（F-60） */
+  reactions: PostReactions;
+  /** コメントと返信（F-61〜F-63） */
+  comments: CommentThread[];
 };
 
 /** 添付できるワークアウトの選択肢 */
@@ -145,6 +155,8 @@ export async function getPostDetail(
       ? await getWorkoutCard(post.user.id, post.workoutId)
       : null,
     isMine: viewerId === post.user.id,
+    reactions: (await getReactions([post.id], viewerId)).get(post.id)!,
+    comments: await listComments(post.id, viewerId),
   };
 }
 

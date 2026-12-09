@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FormError } from "@/components/form/field";
 import { toDisplayDate } from "@/lib/date";
 import {
@@ -55,7 +55,13 @@ export function PostComposer({
   const queryClient = useQueryClient();
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  // 本文は入力欄の実際の値を正とする（画面の準備ができる前に入力された分も失わないように）。
+  // body は残り文字数の表示用
+  const bodyInput = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState("");
+  useEffect(() => {
+    if (bodyInput.current) setBody(bodyInput.current.value);
+  }, []);
   const [images, setImages] = useState<UploadedImage[]>([]);
   const [workoutId, setWorkoutId] = useState<string | null>(initialWorkoutId);
   const [uploading, setUploading] = useState(0);
@@ -91,7 +97,7 @@ export function PostComposer({
     event.preventDefault();
     setError(null);
     const input = {
-      body,
+      body: bodyInput.current?.value ?? body,
       imageIds: images.map((image) => image.id),
       workoutId,
     };
@@ -127,7 +133,9 @@ export function PostComposer({
         </label>
         <textarea
           id={`${id}-body`}
-          value={body}
+          ref={bodyInput}
+          name="body"
+          defaultValue=""
           onChange={(event) => setBody(event.target.value)}
           rows={5}
           placeholder="今日のトレーニングはどうでしたか？"

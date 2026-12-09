@@ -108,7 +108,7 @@ describe("listExploreTimeline（F-56）", () => {
     const first = await createPost(a, "1");
     const second = await createPost(b, "2");
     expect(
-      (await listExploreTimeline(page())).items.map((post) => post.id),
+      (await listExploreTimeline(page(), null)).items.map((post) => post.id),
     ).toEqual([second, first]);
   });
 
@@ -122,7 +122,7 @@ describe("listExploreTimeline（F-56）", () => {
     let cursor: string | null = null;
     const sizes: number[] = [];
     do {
-      const result = await listExploreTimeline(page(cursor));
+      const result = await listExploreTimeline(page(cursor), null);
       sizes.push(result.items.length);
       seen.push(...result.items.map((post) => post.id));
       cursor = result.nextCursor;
@@ -136,9 +136,9 @@ describe("listExploreTimeline（F-56）", () => {
     const user = await createUser("u");
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) ids.push(await createPost(user, `${i}`));
-    const first = await listExploreTimeline(page(null, 2));
+    const first = await listExploreTimeline(page(null, 2), null);
     await createPost(user, "あとから来た投稿");
-    const second = await listExploreTimeline(page(first.nextCursor, 2));
+    const second = await listExploreTimeline(page(first.nextCursor, 2), null);
     expect(first.items.map((p) => p.id)).toEqual([ids[2], ids[1]]);
     expect(second.items.map((p) => p.id)).toEqual([ids[0]]);
   });
@@ -162,7 +162,7 @@ describe("listExploreTimeline（F-56）", () => {
       });
     }
 
-    const [item] = (await listExploreTimeline(page())).items;
+    const [item] = (await listExploreTimeline(page(), null)).items;
     expect(item.images.map((image) => image.width)).toEqual([100, 101]);
     expect(item.workout).toEqual({
       id: workoutId,
@@ -210,7 +210,7 @@ describe("タイムラインの性能（非機能要件：初回表示 2 秒以�
       });
 
       const started = performance.now();
-      const result = await listExploreTimeline(page());
+      const result = await listExploreTimeline(page(), null);
       const elapsed = performance.now() - started;
 
       expect(result.items).toHaveLength(20);
