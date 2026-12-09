@@ -1,9 +1,16 @@
 import { toDisplayDate } from "@/lib/date";
 import { PERSONAL_RECORD_LABELS } from "@/lib/personal-records";
-import type { WorkoutCard as WorkoutCardData } from "@/server/posts/workout-card";
+import type { PersonalRecordType } from "@/lib/personal-records";
+import type { WorkoutCardSummary } from "@/lib/workout-card";
+
+/** 簡易版（タイムライン）と、自己ベストつきの詳細版（投稿詳細）のどちらも受け取る */
+type WorkoutCardData = WorkoutCardSummary & {
+  personalRecords?: { exerciseName: string; types: PersonalRecordType[] }[];
+};
 
 /**
- * 投稿に添付したワークアウトのカード（F-52）：種目ごとのまとめ、総ボリューム、時間、更新した自己ベスト
+ * 投稿に添付したワークアウトのカード（F-52）：種目ごとのまとめ、総ボリューム、時間、更新した自己ベスト。
+ * タイムラインでは自己ベストを出さない（判定が重いため。投稿詳細でだけ出す）
  */
 export function WorkoutCard({ workout }: { workout: WorkoutCardData }) {
   return (
@@ -36,7 +43,7 @@ export function WorkoutCard({ workout }: { workout: WorkoutCardData }) {
           ))}
         </ul>
       )}
-      {workout.personalRecords.length > 0 && (
+      {workout.personalRecords && workout.personalRecords.length > 0 && (
         <ul
           aria-label="更新した自己ベスト"
           className="mt-2 flex flex-wrap gap-1"

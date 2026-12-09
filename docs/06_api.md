@@ -23,8 +23,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 
 | 分類 | メソッドとパス | 概要 |
 | --- | --- | --- |
-| タイムライン | `GET /api/timeline/home` `GET /api/timeline/explore` | ホーム／全体タイムラインの続き（無限スクロール） |
-| | `GET /api/timeline/home/new-count?since=<id>` `GET /api/timeline/explore/new-count?since=<id>` | 新着件数（`since` より新しい、自分以外の投稿の数。30 秒ごとに取得する。F-57） |
+| タイムライン | `GET /api/timeline/home` `GET /api/timeline/explore` | ホーム（自分とフォロー中のユーザー。ログイン必須）／全体（全員。ログイン不要）タイムラインの続き（無限スクロール）。`?cursor=<最後のid>&limit=20` → `{ items, nextCursor }`。並びとカーソルは投稿 ID（UUIDv7）の新しい順。添付ワークアウトは簡易カード（種目のまとめ・時間・総ボリューム。自己ベストは投稿詳細だけ） |
+| | `GET /api/timeline/home/new-count?since=<id>` `GET /api/timeline/explore/new-count?since=<id>` | 新着件数（`since` より新しい、自分以外の投稿の数。未ログインなら全員分。ホームはフォロー中のユーザーだけ。30 秒ごとに取得する。F-57）。`{ count }` |
 | 投稿 | `GET /api/users/[handle]/posts` | プロフィールの投稿一覧の続き |
 | 記録 | `GET /api/workouts?cursor=&exerciseId=&bodyPart=` | 履歴リストの続き（本人のみ） |
 | 画像 | `POST /api/uploads/post-images`（multipart の `file`、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す（201 `{ id, width, height }`）。メールアドレスの確認が必要。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する（定期実行の仕組みがないので、アップロードの応答のあとに `after()` で全ユーザー分から最大 50 件、主キーで消す。本番は S3 のライフサイクルルールも併用） |

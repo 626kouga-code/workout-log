@@ -1,6 +1,7 @@
 import type { ExerciseKind } from "@/lib/exercise";
 import { formatWeightKg } from "@/lib/format";
 import { formatTimer } from "@/lib/timer";
+import { durationMinutes, totalVolumeKg } from "@/lib/workout-stats";
 
 /**
  * 投稿に添付したワークアウトのカード（F-52）の、種目ごとのまとめ。
@@ -64,4 +65,55 @@ export function summarizeCardSets(kind: ExerciseKind, sets: CardSet[]): string {
   return groups
     .map(({ text, count }) => (count > 1 ? `${text} × ${count} セット` : text))
     .join("、");
+}
+
+/** カードの元になるワークアウト（終了済み） */
+export type CardWorkout = {
+  id: string;
+  /** 実施日（日本時間の日付 "YYYY-MM-DD"） */
+  performedOn: string;
+  startedAt: string | Date;
+  finishedAt: string | Date;
+  exercises: {
+    name: string;
+    kind: ExerciseKind;
+    sets: (CardSet & { completed: boolean })[];
+  }[];
+};
+
+/** ワークアウトのカードの簡易版（タイムライン用。自己ベストは投稿詳細だけで出す） */
+export type WorkoutCardSummary = {
+  id: string;
+  performedOn: string;
+  durationMinutes: number;
+  /** 総ボリューム（完了したセットの 重量 × 回数 の合計、kg） */
+  volumeKg: number;
+  /** 完了したセットがある種目だけ（記録した順） */
+  exercises: { name: string; summary: string }[];
+};
+
+/** 完了したセットだけを使って、カードの簡易版を作る */
+export function buildWorkoutCardSummary(
+  workout: CardWorkout,
+): WorkoutCardSummary {
+  const exercises = workout.exercises.map((exercise) => ({
+    ...exercise,
+    sets: exercise.sets.filter((set) => set.completed),
+  }));
+  const allSets = exercises
+    .flatMap((exercise) => exercise.sets)
+    .map((set) => ({ ...set, completedAt: workout.finishedAt }));
+  return {
+    id: workout.id,
+    performedOn: workout.performedOn,
+    durationMinutes:
+      durationMinutes(workout.startedAt, workout.finishedAt) ?? 0,
+    volumeKg: totalVolumeKg(allSets),
+    exercises: exercises
+      .filter((exercise) => exercise.sets.length > 0)
+      .map((exercise) => ({
+        name: exercise.name,
+        summary: summarizeCardSets(exercise.kind, exercise.sets),
+      })),
+  };
 }

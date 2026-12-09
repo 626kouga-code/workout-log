@@ -37,6 +37,10 @@ model User {
   bodyWeights        BodyWeight[]
   postImages         PostImage[]
   posts              Post[]
+  /// 自分がフォローしている関係
+  following          Follow[]            @relation("follower")
+  /// 自分がフォローされている関係
+  followers          Follow[]            @relation("followee")
 
   @@map("users")
 }
@@ -280,4 +284,18 @@ model Post {
   @@index([createdAt])
   @@index([workoutId])
   @@map("posts")
+}
+
+/// フォロー（follows）。F-72・F-73（画面は #25）。ホームタイムライン（F-55）で使う。自分自身のフォローはアプリ側で禁止する
+model Follow {
+  followerId String   @map("follower_id") @db.Char(36)
+  followeeId String   @map("followee_id") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  follower User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee User @relation("followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
+  @@map("follows")
 }
