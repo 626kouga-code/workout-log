@@ -32,6 +32,22 @@ describe("NavView", () => {
     );
   });
 
+  it("未読があれば通知タブに数を重ね、読み上げは「通知（未読 n 件）」。100 以上は 99+、0 なら出さない", () => {
+    const { rerender } = render(<NavView pathname="/" unreadCount={3} />);
+    const link = screen.getByRole("link", { name: "通知（未読 3 件）" });
+    expect(link).toHaveTextContent("3");
+
+    rerender(<NavView pathname="/" unreadCount={120} />);
+    expect(
+      screen.getByRole("link", { name: "通知（未読 120 件）" }),
+    ).toHaveTextContent("99+");
+
+    rerender(<NavView pathname="/" unreadCount={0} />);
+    expect(screen.getByRole("link", { name: "通知" })).not.toHaveTextContent(
+      /\d/,
+    );
+  });
+
   it("pathname が分からないときは、どのタブも強調しない", () => {
     render(<NavView pathname={null} />);
     for (const link of screen.getAllByRole("link")) {

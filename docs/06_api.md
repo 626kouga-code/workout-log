@@ -31,8 +31,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `GET /api/images/[id]?size=thumb|display` | 画像の表示。画面にはこの変わらない URL を書き、開かれたら署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: private, max-age=300`）。投稿前の画像は本人だけ、投稿済みは投稿と同じく誰でも（未ログインでも）見られる。それ以外は 404 |
 | | `POST /api/uploads/avatar`（multipart の `file` と `crop`） | アイコン画像のアップロード（F-71）。`crop` は切り抜く正方形の範囲 `{ x, y, size }`（向きを補正した画像に対する割合 0〜1。`size` は短い辺に対する一辺の長さ）。サーバーで切り抜いて 400×400 の WebP にし、すぐ自分のアイコンにする（古いファイルは消す）。プロフィール編集なので、メールアドレスが未確認でもできる。200 `{ avatarUrl }` |
 | | `GET /api/avatars/[userId]?v=<画像ID>` | アイコンの表示。誰でも（未ログインでも）見られる。署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: public, max-age=300`）。アイコンを変えると `v` が変わる。アイコンが無ければ 404（画面は頭文字の丸を出す） |
-| 通知 | `GET /api/notifications` | 通知一覧の続き |
-| | `GET /api/notifications/unread-count` | 未読数（60 秒ごとに取得） |
+| 通知 | `GET /api/notifications?cursor=&limit=20` | 通知一覧の続き（F-80）。新しい順（ID の降順。カーソルは最後の ID）。`{ items, nextCursor }`。items は種類・操作した人・投稿 ID・コメント ID・本文の冒頭（いいねは投稿、コメント・返信はコメントの本文。40 文字）・日時・既読か。未ログインは 401、メールアドレスが未確認なら 403 |
+| | `GET /api/notifications/unread-count` | 未読数（F-81。60 秒ごとと、画面に戻ったときに取得）。`{ count }`（`Cache-Control: no-store`）。メールアドレスが未確認なら 0、未ログインは 401（取得をやめる） |
 | 検索 | `GET /api/search/users?q=&cursor=&limit=20` | ユーザー検索（F-74。ログイン不要）。ユーザーID・表示名の部分一致（`LIKE`。`%`・`_`・`\` は文字として扱う）で、大文字小文字は区別しない（照合順序による）。ユーザーID が完全に一致する人を 1 ページ目の先頭に置き、残りは登録の新しい順（ID の降順。カーソルは最後の ID）。`q` は前後の空白を除いて 50 文字まで、空なら 0 件。`{ items, nextCursor }`（items はフォロー一覧と同じ形） |
 
 ## Server Actions 一覧
@@ -60,7 +60,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | いいね | `likePost` `unlikePost` | いいね・取り消し（冪等。`{ liked, likeCount }` を返す）。二重のいいねは主キーで防ぐ（同時に押されても 1 件）。タイムラインの各投稿・投稿詳細から押せる |
 | コメント | `createComment({ postId, body, parentId? })` `deleteComment` | コメント・返信の作成、削除。返信への返信は最上位のコメントにぶら下げ、相手を `reply_to_user_id` に入れる（「@ユーザー」表示）。削除されたコメントには返信できない。削除は本人のみ：返信が付いた最上位のコメントは本文を消して論理削除、それ以外は行ごと消し、論理削除した親に返信が残らなくなったら親も消す |
 | フォロー | `followAction(handle)` `unfollowAction(handle)` | フォロー・解除（冪等。`{ following, followerCount }` を返す）。メールアドレスの確認が必要。自分自身はフォローできない（VALIDATION_ERROR）。二重のフォローは主キーで防ぐ |
-| 通知 | `markNotificationsRead` | 通知一覧を開いたときに既読にする |
+| 通知 | `markNotificationsReadAction` | 通知一覧を開いたとき、未読があればまとめて既読にする（`{ count }` を返す）。メールアドレスの確認が必要。一覧の未読の強調は、開いた時点のまま残す |
 
 ワークアウトの開始から終了までの操作（記録中の操作）は、圏外でも使えるよう Server Actions にせず、[記録中のデータの同期](#記録中のデータの同期)で扱う。
 

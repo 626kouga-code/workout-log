@@ -44,6 +44,10 @@ model User {
   likes              Like[]
   comments           Comment[]           @relation("commentAuthor")
   repliedComments    Comment[]           @relation("commentReplyTo")
+  /// 自分が受け取った通知
+  notifications      Notification[]      @relation("notificationRecipient")
+  /// 自分の操作で作られた通知
+  sentNotifications  Notification[]      @relation("notificationActor")
 
   @@map("users")
 }
@@ -279,11 +283,12 @@ model Post {
   workoutId String?  @map("workout_id") @db.Char(36)
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
-  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workout  Workout?    @relation(fields: [workoutId], references: [id], onDelete: SetNull)
-  images   PostImage[]
-  likes    Like[]
-  comments Comment[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout       Workout?       @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+  images        PostImage[]
+  likes         Like[]
+  comments      Comment[]
+  notifications Notification[]
 
   @@index([userId, createdAt])
   @@index([createdAt])
@@ -334,13 +339,42 @@ model Comment {
   deletedAt     DateTime? @map("deleted_at") @db.DateTime(3)
   createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
 
-  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user        User?     @relation("commentAuthor", fields: [userId], references: [id], onDelete: SetNull)
-  replyToUser User?     @relation("commentReplyTo", fields: [replyToUserId], references: [id], onDelete: SetNull)
-  parent      Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  replies     Comment[] @relation("replies")
+  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user          User?          @relation("commentAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  replyToUser   User?          @relation("commentReplyTo", fields: [replyToUserId], references: [id], onDelete: SetNull)
+  parent        Comment?       @relation("replies", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  replies       Comment[]      @relation("replies")
+  notifications Notification[]
 
   @@index([postId, createdAt])
   @@index([parentId])
   @@map("comments")
+}
+
+/// 通知（notifications）。F-80・F-81。いいね・コメント・返信・フォローで作る（自分の操作は作らない）。
+/// いいねの取り消し・フォローの解除では、その通知も消す
+model Notification {
+  id          String    @id @db.Char(36)
+  recipientId String    @map("recipient_id") @db.Char(36)
+  actorId     String    @map("actor_id") @db.Char(36)
+  /// LIKE・COMMENT・REPLY・FOLLOW
+  type        String    @db.VarChar(10)
+  postId      String?   @map("post_id") @db.Char(36)
+  commentId   String?   @map("comment_id") @db.Char(36)
+  /// NULL なら未読
+  readAt      DateTime? @map("read_at") @db.DateTime(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  recipient User     @relation("notificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User     @relation("notificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
+  /// いいねの取り消し・フォローの解除のときに、その通知を探す
+  @@index([actorId, type, postId])
+  @@index([postId])
+  @@index([commentId])
+  @@map("notifications")
 }

@@ -5,6 +5,11 @@ import { isId } from "@/lib/id";
 import { PAGE_SIZE, type Page } from "@/lib/pagination";
 import { assertEmailVerified } from "@/server/auth/email-verification";
 import { db } from "@/server/db";
+import { withDeadlockRetry } from "@/server/db-retry";
+import {
+  notify,
+  removeFollowNotification,
+} from "@/server/notifications/notification-service";
 import {
   toUserSummary,
   USER_SUMMARY_SELECT,
@@ -46,27 +51,46 @@ const countFollowers = (followeeId: string) =>
 
 /**
  * フォローする（冪等）。すでにフォロー中でも二重にはならない（主キーと skipDuplicates）。
- * 同時に 2 回押されても、どちらも成功として扱う。
+ * 同時に 2 回押されても、どちらも成功として扱う。フォローされた人に通知する（実際に増えたときだけ）。
  */
 export async function follow(
   user: Actor,
   handle: string,
 ): Promise<FollowState> {
   const followeeId = await findFollowee(user, handle);
-  await db.follow.createMany({
-    data: [{ followerId: user.id, followeeId }],
-    skipDuplicates: true,
-  });
+  await withDeadlockRetry(() =>
+    db.$transaction(async (tx) => {
+      const { count } = await tx.follow.createMany({
+        data: [{ followerId: user.id, followeeId }],
+        skipDuplicates: true,
+      });
+      // すでにフォロー中だったときは、通知を重ねない
+      if (count > 0) {
+        await notify(tx, {
+          recipientId: followeeId,
+          actorId: user.id,
+          type: "FOLLOW",
+        });
+      }
+    }),
+  );
   return { following: true, followerCount: await countFollowers(followeeId) };
 }
 
-/** フォローを解除する（冪等。フォローしていなくても成功） */
+/** フォローを解除する（冪等。フォローしていなくても成功）。フォローされた通知も消す */
 export async function unfollow(
   user: Actor,
   handle: string,
 ): Promise<FollowState> {
   const followeeId = await findFollowee(user, handle);
-  await db.follow.deleteMany({ where: { followerId: user.id, followeeId } });
+  await withDeadlockRetry(() =>
+    db.$transaction(async (tx) => {
+      await tx.follow.deleteMany({
+        where: { followerId: user.id, followeeId },
+      });
+      await removeFollowNotification(tx, user.id, followeeId);
+    }),
+  );
   return { following: false, followerCount: await countFollowers(followeeId) };
 }
 
