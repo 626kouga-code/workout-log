@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Timeline } from "@/components/posts/timeline";
+import { SearchBox } from "@/components/users/search-box";
 import { PAGE_SIZE } from "@/lib/pagination";
 import { getCurrentUser } from "@/server/auth/session";
 import { listExploreTimeline } from "@/server/posts/timeline-service";
@@ -14,6 +15,7 @@ export default function ExplorePage() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-4 py-6">
       <h1 className="text-xl font-bold">みんなの投稿</h1>
+      <SearchBox />
       <Suspense
         fallback={<p className="text-sm text-neutral-500">読み込み中…</p>}
       >
