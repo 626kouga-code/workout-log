@@ -32,9 +32,16 @@ export function createTimer(
   };
 }
 
-/** 残りの秒数（切り上げ。終わっていれば 0） */
+/**
+ * 残りの秒数（切り上げ。終わっていれば 0）。全体の秒数は超えない：
+ * 画面が覚えている「今」がタイマーを始めた時刻より古いまま 1 回描かれることがあり
+ * （タイマーが動いていない間は今の時刻を更新しないため）、そのとき 1:31 のように多く出さないように。
+ */
 export function remainingSeconds(state: TimerState, now: number): number {
-  return Math.max(0, Math.ceil((state.endsAt - now) / 1000));
+  return Math.min(
+    state.totalSeconds,
+    Math.max(0, Math.ceil((state.endsAt - now) / 1000)),
+  );
 }
 
 export function isFinished(state: TimerState, now: number): boolean {
