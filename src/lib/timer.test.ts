@@ -20,6 +20,10 @@ describe("残り時間", () => {
     expect(remainingSeconds(timer, at(89.5))).toBe(1);
   });
 
+  it("始めた時刻より前の「今」で計算しても、全体の秒数を超えない（画面の時刻が古いまま描かれたとき）", () => {
+    expect(remainingSeconds(timer, at(-5))).toBe(90);
+  });
+
   it("時間が来たら 0 で、終わったことになる", () => {
     expect(isFinished(timer, at(89.9))).toBe(false);
     expect(remainingSeconds(timer, at(90))).toBe(0);

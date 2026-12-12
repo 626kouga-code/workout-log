@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { HANDLE_PATTERN } from "@/lib/validation/auth";
 import { listFollowers, listFollowing } from "@/server/users/follow-service";
 import { getProfile } from "@/server/users/profile-service";
-import { Avatar } from "./avatar";
+import { UserList } from "./user-list";
 
 export type FollowListKind = "following" | "followers";
 
@@ -70,27 +70,7 @@ export async function FollowListView({
             : "まだフォロワーはいません。"}
         </p>
       ) : (
-        <ul aria-label={title} className="flex w-full flex-col gap-2">
-          {page.items.map((user) => (
-            <li key={user.id}>
-              <Link
-                href={`/users/${user.handle}`}
-                className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 hover:bg-neutral-50"
-              >
-                <Avatar user={user} size={44} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-bold">{user.displayName}</span>
-                  <span className="truncate text-sm text-neutral-500">
-                    @{user.handle}
-                  </span>
-                  {user.bio && (
-                    <span className="truncate text-sm">{user.bio}</span>
-                  )}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <UserList users={page.items} label={title} />
       )}
 
       {page.nextCursor && (

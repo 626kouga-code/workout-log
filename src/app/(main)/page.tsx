@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Timeline } from "@/components/posts/timeline";
+import { SearchBox } from "@/components/users/search-box";
 import { PAGE_SIZE } from "@/lib/pagination";
 import { getCurrentUser } from "@/server/auth/session";
 import { listHomeTimeline } from "@/server/posts/timeline-service";
@@ -25,6 +26,7 @@ export default function HomePage() {
           投稿する
         </Link>
       </div>
+      <SearchBox />
       <Suspense
         fallback={<p className="text-sm text-neutral-500">読み込み中…</p>}
       >

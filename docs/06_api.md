@@ -33,7 +33,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `GET /api/avatars/[userId]?v=<画像ID>` | アイコンの表示。誰でも（未ログインでも）見られる。署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: public, max-age=300`）。アイコンを変えると `v` が変わる。アイコンが無ければ 404（画面は頭文字の丸を出す） |
 | 通知 | `GET /api/notifications` | 通知一覧の続き |
 | | `GET /api/notifications/unread-count` | 未読数（60 秒ごとに取得） |
-| 検索 | `GET /api/search/users?q=` | ユーザー検索 |
+| 検索 | `GET /api/search/users?q=&cursor=&limit=20` | ユーザー検索（F-74。ログイン不要）。ユーザーID・表示名の部分一致（`LIKE`。`%`・`_`・`\` は文字として扱う）で、大文字小文字は区別しない（照合順序による）。ユーザーID が完全に一致する人を 1 ページ目の先頭に置き、残りは登録の新しい順（ID の降順。カーソルは最後の ID）。`q` は前後の空白を除いて 50 文字まで、空なら 0 件。`{ items, nextCursor }`（items はフォロー一覧と同じ形） |
 
 ## Server Actions 一覧
 
