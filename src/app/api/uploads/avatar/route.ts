@@ -1,7 +1,9 @@
+import { after } from "next/server";
 import { avatarCropSchema } from "@/lib/validation/profile";
 import { getCurrentUser } from "@/server/auth/session";
 import { errorResponse, errorResponseFrom, isSameOrigin } from "@/server/http";
 import { assertImageSize } from "@/server/images/image-processing";
+import { purgeStorageDeletions } from "@/server/storage/storage-deletions";
 import { uploadAvatar } from "@/server/users/profile-service";
 
 /**
@@ -45,6 +47,8 @@ export async function POST(request: Request) {
       Buffer.from(await file.arrayBuffer()),
       crop.data,
     );
+    // 退会で消し残した S3 のファイルを、ついでに消し直す（定期実行の仕組みがないため）
+    after(() => purgeStorageDeletions());
     return Response.json({ avatarUrl });
   } catch (error) {
     return errorResponseFrom(error);

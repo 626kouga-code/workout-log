@@ -7,6 +7,7 @@ import {
   purgeUnusedPostImages,
   uploadPostImage,
 } from "@/server/images/post-image-service";
+import { purgeStorageDeletions } from "@/server/storage/storage-deletions";
 
 /**
  * 投稿画像のアップロード（F-51、docs/06_api.md）。multipart/form-data の `file` に 1 枚。
@@ -44,7 +45,11 @@ export async function POST(request: Request) {
       Buffer.from(await file.arrayBuffer()),
     );
     // 使われなかった古い画像の掃除は、応答を返したあとに（定期実行の仕組みがないため、ついでに）
-    after(() => purgeUnusedPostImages());
+    // 退会で消し残した S3 のファイルも、ついでに消し直す
+    after(async () => {
+      await purgeUnusedPostImages();
+      await purgeStorageDeletions();
+    });
     return Response.json(image, { status: 201 });
   } catch (error) {
     return errorResponseFrom(error);

@@ -44,7 +44,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `logOutAction` | ログアウト。セッションを削除してログイン画面へ移る（F-03） |
 | | `verifyEmailAction(token)` | メールアドレスの確認（確認リンクの着地ページのボタンから呼ぶ。結果は `verified`・`expired`・`used`・`invalid`。F-02） |
 | | `resendVerificationEmailAction` | 確認メールの再送（1 分に 1 回まで） |
-| | `deleteAccount({ password })` | 退会。成功したらログアウトしてトップへ移る（F-06） |
+| | `deleteAccountAction({ password })` | 退会（F-06）。パスワードが違えば VALIDATION_ERROR（password 欄）。アカウントと本人のデータを 1 トランザクションで消し（[順番](05_data-model.md#退会のときの削除の順番)）、Cookie を消す。S3 の画像はそのあとに消す（失敗した分は控えが残り、あとで消し直す）。画面は端末の記録を消してから `/explore` へ移る |
 | | `updateProfileAction({ displayName, bio })` | 表示名（1〜50 文字）・自己紹介（160 文字以内）の変更。メールアドレスが未確認でもできる。アイコンは `POST /api/uploads/avatar` で変える |
 | | `updateSettings` | 画面スリープ防止の切り替え |
 | 種目 | `createExerciseAction` `updateExerciseAction` | 自分の種目の追加・編集 |

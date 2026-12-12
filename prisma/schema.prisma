@@ -378,3 +378,16 @@ model Notification {
   @@index([commentId])
   @@map("notifications")
 }
+
+// ---- 運用 ----
+
+/// S3 で消すファイルの控え（storage_deletions）。退会（F-06）では DB の削除と同じトランザクションで入れ、
+/// コミットのあとで S3 から消せたものを行ごと消す。消せなかった分は、画像のアップロードのついでに消し直す。
+/// 退会したあとも残るよう、ユーザーへの外部キーは持たない
+model StorageDeletion {
+  key       String   @id @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([createdAt])
+  @@map("storage_deletions")
+}

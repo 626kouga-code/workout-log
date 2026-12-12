@@ -8,9 +8,14 @@ import {
   ok,
   type ActionResult,
 } from "@/lib/action-result";
+import {
+  deleteAccountSchema,
+  type DeleteAccountInput,
+} from "@/lib/validation/account";
 import { HANDLE_PATTERN } from "@/lib/validation/auth";
 import { profileSchema, type ProfileInput } from "@/lib/validation/profile";
-import { getCurrentUser } from "@/server/auth/session";
+import { endSession, getCurrentUser } from "@/server/auth/session";
+import { deleteAccount } from "./account-service";
 import { follow, unfollow, type FollowState } from "./follow-service";
 import { updateProfile } from "./profile-service";
 
@@ -60,4 +65,25 @@ export async function unfollowAction(
   handle: string,
 ): Promise<ActionResult<FollowState>> {
   return runFollow(handle, unfollow);
+}
+
+/**
+ * 退会（F-06）。パスワードを確かめて、アカウントと本人のデータを消し、Cookie も消す。
+ * 端末に保存した記録（IndexedDB）は画面側で消してからトップへ移るので、ここでは移動しない。
+ */
+export async function deleteAccountAction(
+  input: DeleteAccountInput,
+): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return fail("UNAUTHORIZED");
+  const parsed = deleteAccountSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  try {
+    await deleteAccount(user.id, parsed.data.password);
+  } catch (error) {
+    return fromError(error);
+  }
+  // セッションの行は外部キーで消えているので、残った Cookie を消す
+  await endSession();
+  return ok();
 }
