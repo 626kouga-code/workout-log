@@ -21,18 +21,31 @@ export const TIMELINE_QUERY_KEY = ["timeline"];
 /** 新着を確かめる間隔（F-57） */
 export const NEW_POSTS_INTERVAL_MS = 30_000;
 
+/**
+ * どの投稿を並べるか。ホーム・全体のタイムラインと、プロフィールの投稿一覧（その人の投稿）。
+ * プロフィールでは新着の確認をしない。
+ */
+export type TimelineSource =
+  { scope: TimelineScope } | { scope: "user"; handle: string };
+
 const LABELS: Record<TimelineScope, string> = {
   home: "ホームタイムライン",
   explore: "みんなの投稿",
 };
 
+function listUrl(source: TimelineSource): string {
+  return source.scope === "user"
+    ? `/api/users/${encodeURIComponent(source.handle)}/posts`
+    : `/api/timeline/${source.scope}`;
+}
+
 async function fetchTimeline(
-  scope: TimelineScope,
+  source: TimelineSource,
   cursor: string | null,
 ): Promise<Page<TimelinePost>> {
   const params = new URLSearchParams();
   if (cursor) params.set("cursor", cursor);
-  const res = await fetch(`/api/timeline/${scope}?${params}`);
+  const res = await fetch(`${listUrl(source)}?${params}`);
   if (!res.ok) throw new Error(`投稿を取得できませんでした (${res.status})`);
   return res.json();
 }
@@ -53,26 +66,33 @@ const buttonClass =
 
 /**
  * タイムライン（ホーム F-55・全体 F-56）。新しい順に 20 件ずつ、下までスクロールすると続きを読む。
- * 30 秒ごとに先頭より新しい投稿（自分の投稿は数えない）を確かめ、あれば知らせる（F-57）。
+ * 30 秒ごとに先頭より新しい投稿（自分の投稿は数えない）を確かめ、あれば知らせる（F-57。プロフィールでは確かめない）。
  * 最初のページはサーバーで取って渡す。
  */
 export function Timeline({
-  scope,
+  source,
   initialPage,
   emptyMessage,
   viewer,
 }: {
-  scope: TimelineScope;
+  source: TimelineSource;
   initialPage: Page<TimelinePost>;
   emptyMessage: React.ReactNode;
   /** 見ている人の状態（いいねボタンの出し分け） */
   viewer: ViewerStatus;
 }) {
   const queryClient = useQueryClient();
-  const queryKey = [...TIMELINE_QUERY_KEY, scope];
+  const scope = source.scope === "user" ? null : source.scope;
+  const queryKey = [
+    ...TIMELINE_QUERY_KEY,
+    source.scope,
+    ...(source.scope === "user" ? [source.handle] : []),
+  ];
+  const label =
+    source.scope === "user" ? `@${source.handle} の投稿` : LABELS[source.scope];
   const query = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam }) => fetchTimeline(scope, pageParam),
+    queryFn: ({ pageParam }) => fetchTimeline(source, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     initialData: { pages: [initialPage], pageParams: [null] },
@@ -84,8 +104,8 @@ export function Timeline({
   // 新着の確認（先頭の投稿より新しいもの）。投稿がまだなければ確かめない
   const newCount = useQuery({
     queryKey: [...queryKey, "new-count", topId],
-    queryFn: () => fetchNewCount(scope, topId!),
-    enabled: topId !== null,
+    queryFn: () => fetchNewCount(scope!, topId!),
+    enabled: scope !== null && topId !== null,
     refetchInterval: NEW_POSTS_INTERVAL_MS,
     staleTime: 0,
   });
@@ -133,7 +153,7 @@ export function Timeline({
       {items.length === 0 ? (
         <div className="text-sm text-neutral-500">{emptyMessage}</div>
       ) : (
-        <ul aria-label={LABELS[scope]} className="flex flex-col gap-3">
+        <ul aria-label={label} className="flex flex-col gap-3">
           {items.map((post) => (
             <li key={post.id}>
               <PostCard post={post} viewer={viewer} />

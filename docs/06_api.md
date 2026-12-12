@@ -25,11 +25,12 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | --- | --- | --- |
 | タイムライン | `GET /api/timeline/home` `GET /api/timeline/explore` | ホーム（自分とフォロー中のユーザー。ログイン必須）／全体（全員。ログイン不要）タイムラインの続き（無限スクロール）。`?cursor=<最後のid>&limit=20` → `{ items, nextCursor }`。並びとカーソルは投稿 ID（UUIDv7）の新しい順。添付ワークアウトは簡易カード（種目のまとめ・時間・総ボリューム。自己ベストは投稿詳細だけ）。いいね数・コメント数（削除されたものを除く）・見ている人がいいね済みかも、1 ページ分をまとめて数えて付ける |
 | | `GET /api/timeline/home/new-count?since=<id>` `GET /api/timeline/explore/new-count?since=<id>` | 新着件数（`since` より新しい、自分以外の投稿の数。未ログインなら全員分。ホームはフォロー中のユーザーだけ。30 秒ごとに取得する。F-57）。`{ count }` |
-| 投稿 | `GET /api/users/[handle]/posts` | プロフィールの投稿一覧の続き |
+| 投稿 | `GET /api/users/[handle]/posts?cursor=&limit=20` | プロフィールの投稿一覧の続き（ログイン不要）。形はタイムラインと同じ `{ items, nextCursor }` |
 | 記録 | `GET /api/workouts?cursor=&exerciseId=&bodyPart=` | 履歴リストの続き（本人のみ） |
 | 画像 | `POST /api/uploads/post-images`（multipart の `file`、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す（201 `{ id, width, height }`）。メールアドレスの確認が必要。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する（定期実行の仕組みがないので、アップロードの応答のあとに `after()` で全ユーザー分から最大 50 件、主キーで消す。本番は S3 のライフサイクルルールも併用） |
 | | `GET /api/images/[id]?size=thumb|display` | 画像の表示。画面にはこの変わらない URL を書き、開かれたら署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: private, max-age=300`）。投稿前の画像は本人だけ、投稿済みは投稿と同じく誰でも（未ログインでも）見られる。それ以外は 404 |
-| | `POST /api/uploads/avatar`（multipart） | アイコン画像のアップロード |
+| | `POST /api/uploads/avatar`（multipart の `file` と `crop`） | アイコン画像のアップロード（F-71）。`crop` は切り抜く正方形の範囲 `{ x, y, size }`（向きを補正した画像に対する割合 0〜1。`size` は短い辺に対する一辺の長さ）。サーバーで切り抜いて 400×400 の WebP にし、すぐ自分のアイコンにする（古いファイルは消す）。プロフィール編集なので、メールアドレスが未確認でもできる。200 `{ avatarUrl }` |
+| | `GET /api/avatars/[userId]?v=<画像ID>` | アイコンの表示。誰でも（未ログインでも）見られる。署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: public, max-age=300`）。アイコンを変えると `v` が変わる。アイコンが無ければ 404（画面は頭文字の丸を出す） |
 | 通知 | `GET /api/notifications` | 通知一覧の続き |
 | | `GET /api/notifications/unread-count` | 未読数（60 秒ごとに取得） |
 | 検索 | `GET /api/search/users?q=` | ユーザー検索 |
@@ -44,7 +45,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `verifyEmailAction(token)` | メールアドレスの確認（確認リンクの着地ページのボタンから呼ぶ。結果は `verified`・`expired`・`used`・`invalid`。F-02） |
 | | `resendVerificationEmailAction` | 確認メールの再送（1 分に 1 回まで） |
 | | `deleteAccount({ password })` | 退会。成功したらログアウトしてトップへ移る（F-06） |
-| | `updateProfile` | 表示名・自己紹介・アイコンの変更 |
+| | `updateProfileAction({ displayName, bio })` | 表示名（1〜50 文字）・自己紹介（160 文字以内）の変更。メールアドレスが未確認でもできる。アイコンは `POST /api/uploads/avatar` で変える |
 | | `updateSettings` | 画面スリープ防止の切り替え |
 | 種目 | `createExerciseAction` `updateExerciseAction` | 自分の種目の追加・編集 |
 | | `hideExerciseAction` `unhideExerciseAction` | 自分の種目の非表示・再表示 |
@@ -58,7 +59,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `deletePost` | 投稿の削除（本人のみ。画像の行は外部キーで一緒に消え、S3 のファイルはそのあとに消す。添付したワークアウトは消さない） |
 | いいね | `likePost` `unlikePost` | いいね・取り消し（冪等。`{ liked, likeCount }` を返す）。二重のいいねは主キーで防ぐ（同時に押されても 1 件）。タイムラインの各投稿・投稿詳細から押せる |
 | コメント | `createComment({ postId, body, parentId? })` `deleteComment` | コメント・返信の作成、削除。返信への返信は最上位のコメントにぶら下げ、相手を `reply_to_user_id` に入れる（「@ユーザー」表示）。削除されたコメントには返信できない。削除は本人のみ：返信が付いた最上位のコメントは本文を消して論理削除、それ以外は行ごと消し、論理削除した親に返信が残らなくなったら親も消す |
-| フォロー | `follow` `unfollow` | フォロー・解除（冪等） |
+| フォロー | `followAction(handle)` `unfollowAction(handle)` | フォロー・解除（冪等。`{ following, followerCount }` を返す）。メールアドレスの確認が必要。自分自身はフォローできない（VALIDATION_ERROR）。二重のフォローは主キーで防ぐ |
 | 通知 | `markNotificationsRead` | 通知一覧を開いたときに既読にする |
 
 ワークアウトの開始から終了までの操作（記録中の操作）は、圏外でも使えるよう Server Actions にせず、[記録中のデータの同期](#記録中のデータの同期)で扱う。
@@ -100,4 +101,5 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | `getBodyWeightSeries(userId, range)` | 期間内の体重・体脂肪率と 7 日間の移動平均、目標体重と最新値との差（F-41, F-42）。移動平均は「日付で 7 日間」（その日を含む 6 日前〜当日にある記録の平均。記録のない日は数えない）で、期間の最初の日の平均のため開始の 6 日前から取る。最新値は期間に関係なく最新の記録 |
 | `getBodyWeightStatus(userId)` | 最新の体重と目標との差（進捗トップ S-20 に表示） |
 | `getUntrainedBodyParts(userId)` | 過去 7 日間に完了したセットがない主要 5 部位（F-35・F-37。進捗トップのお知らせと記録トップのおすすめ） |
-| `getProfileStats(userId)` | 総トレーニング日数・今月のトレーニング日数（F-70。他人にも公開する集計値） |
+| `getProfileStats(userId)` | 総トレーニング日数・今月（日本時間）のトレーニング日数（F-70。他人にも公開する集計値）。終了済みのワークアウトをした日を数える（同じ日は 1 日） |
+| `listFollowing(handle, cursor)` `listFollowers(handle, cursor)` | フォロー中・フォロワーの一覧（F-73）。フォローした日時の新しい順に 20 人ずつ。カーソルは「フォローした時刻（ミリ秒）.相手のユーザー ID」（同じ時刻のフォローがあっても重複・欠落しない）。画面は `?cursor=` で次のページを開く |

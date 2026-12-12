@@ -1,6 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import { AppError } from "@/lib/errors";
+import type { AvatarCrop } from "@/lib/validation/profile";
 
 /**
  * 画像の検証と変換（F-51、docs/03「画像」）。投稿画像とアイコンで共通に使う。
@@ -41,18 +42,7 @@ export function assertImageSize(bytes: number): void {
 
 /** 画像を検証し、表示用とサムネイルを作る。受け付けない画像なら AppError */
 export async function processImage(input: Buffer): Promise<ProcessedImages> {
-  assertImageSize(input.length);
-
-  let format: string | undefined;
-  try {
-    // 中身の先頭（マジックナンバー）から形式を判定する。画像でなければ例外になる
-    format = (await sharp(input).metadata()).format;
-  } catch {
-    throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
-  }
-  if (!format || !ACCEPTED_FORMATS.has(format)) {
-    throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
-  }
+  await assertAcceptedImage(input);
 
   try {
     const [display, thumbnail] = await Promise.all([
@@ -62,6 +52,59 @@ export async function processImage(input: Buffer): Promise<ProcessedImages> {
     return { display, thumbnail };
   } catch {
     // 先頭は正しいが途中が壊れているファイルなど
+    throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
+  }
+}
+
+/** アイコンの一辺（px） */
+export const AVATAR_EDGE = 400;
+
+/**
+ * アイコン（F-71）。向きを補正した画像から、指定の範囲（正方形）を切り抜き、400×400 の WebP にする。
+ * 範囲は割合で受け取り、画素に直したあと画像の中に収める（端の丸めではみ出さないように）。
+ */
+export async function processAvatar(
+  input: Buffer,
+  crop: AvatarCrop,
+): Promise<ProcessedImage> {
+  await assertAcceptedImage(input);
+  try {
+    // 向きの補正を先に済ませてから大きさを測る（画面で選んだ範囲は、補正後の見た目に対するもの）
+    const rotated = await sharp(input).rotate().toBuffer({
+      resolveWithObject: true,
+    });
+    const { width, height } = rotated.info;
+    const edge = Math.max(
+      1,
+      Math.min(Math.round(crop.size * Math.min(width, height)), width, height),
+    );
+    const left = clamp(Math.round(crop.x * width), 0, width - edge);
+    const top = clamp(Math.round(crop.y * height), 0, height - edge);
+    const { data, info } = await sharp(rotated.data)
+      .extract({ left, top, width: edge, height: edge })
+      .resize({ width: AVATAR_EDGE, height: AVATAR_EDGE, fit: "cover" })
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    return { data, width: info.width, height: info.height };
+  } catch {
+    throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
+  }
+}
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
+
+/** 大きさと形式（中身で判定）を確かめる。受け付けない画像なら AppError */
+async function assertAcceptedImage(input: Buffer): Promise<void> {
+  assertImageSize(input.length);
+  let format: string | undefined;
+  try {
+    // 中身の先頭（マジックナンバー）から形式を判定する。画像でなければ例外になる
+    format = (await sharp(input).metadata()).format;
+  } catch {
+    throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
+  }
+  if (!format || !ACCEPTED_FORMATS.has(format)) {
     throw new AppError("VALIDATION_ERROR", UNSUPPORTED_MESSAGE);
   }
 }

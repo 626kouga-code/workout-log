@@ -7,6 +7,11 @@ import {
   type WorkoutCardSummary,
 } from "@/lib/workout-card";
 import { db } from "@/server/db";
+import {
+  toUserSummary,
+  USER_SUMMARY_SELECT,
+  type UserSummary,
+} from "@/server/users/profile-service";
 import { getReactions, type PostReactions } from "./reaction-service";
 
 /**
@@ -25,7 +30,7 @@ export type TimelinePost = {
   body: string;
   /** ISO 8601 */
   createdAt: string;
-  author: { id: string; handle: string; displayName: string };
+  author: UserSummary;
   images: { id: string; width: number; height: number }[];
   /** 添付したワークアウトの簡易カード。添付なしなら null */
   workout: WorkoutCardSummary | null;
@@ -53,6 +58,15 @@ export async function listExploreTimeline(
   viewerId: string | null,
 ): Promise<Page<TimelinePost>> {
   return listTimeline({}, page, viewerId);
+}
+
+/** プロフィール（S-40）：その人の投稿。未ログインなら viewerId は null */
+export async function listUserPosts(
+  userId: string,
+  page: PageParams,
+  viewerId: string | null,
+): Promise<Page<TimelinePost>> {
+  return listTimeline({ userId }, page, viewerId);
 }
 
 /**
@@ -89,7 +103,7 @@ async function listTimeline(
       body: true,
       createdAt: true,
       workoutId: true,
-      user: { select: { id: true, handle: true, displayName: true } },
+      user: { select: USER_SUMMARY_SELECT },
       images: {
         orderBy: { sortOrder: "asc" },
         select: { id: true, width: true, height: true },
@@ -112,7 +126,7 @@ async function listTimeline(
       id: row.id,
       body: row.body,
       createdAt: row.createdAt.toISOString(),
-      author: row.user,
+      author: toUserSummary(row.user),
       images: row.images,
       workout: row.workoutId ? (cards.get(row.workoutId) ?? null) : null,
       reactions: reactions.get(row.id)!,

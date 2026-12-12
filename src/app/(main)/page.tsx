@@ -43,7 +43,7 @@ async function HomeTimeline() {
   });
   return (
     <Timeline
-      scope="home"
+      source={{ scope: "home" }}
       viewer={user.emailVerified ? "verified" : "unverified"}
       initialPage={initialPage}
       emptyMessage={

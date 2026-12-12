@@ -6,6 +6,11 @@ import { assertEmailVerified } from "@/server/auth/email-verification";
 import { db } from "@/server/db";
 import { deleteObjects } from "@/server/storage/s3";
 import {
+  toUserSummary,
+  USER_SUMMARY_SELECT,
+  type UserSummary,
+} from "@/server/users/profile-service";
+import {
   getReactions,
   listComments,
   type CommentThread,
@@ -29,7 +34,7 @@ export type PostDetail = {
   body: string;
   /** ISO 8601 */
   createdAt: string;
-  author: { id: string; handle: string; displayName: string };
+  author: UserSummary;
   images: { id: string; width: number; height: number }[];
   /** 添付したワークアウト。添付なし・ワークアウトが消えたら null */
   workout: WorkoutCard | null;
@@ -136,7 +141,7 @@ export async function getPostDetail(
       body: true,
       createdAt: true,
       workoutId: true,
-      user: { select: { id: true, handle: true, displayName: true } },
+      user: { select: USER_SUMMARY_SELECT },
       images: {
         orderBy: { sortOrder: "asc" },
         select: { id: true, width: true, height: true },
@@ -149,7 +154,7 @@ export async function getPostDetail(
     id: post.id,
     body: post.body,
     createdAt: post.createdAt.toISOString(),
-    author: post.user,
+    author: toUserSummary(post.user),
     images: post.images,
     workout: post.workoutId
       ? await getWorkoutCard(post.user.id, post.workoutId)

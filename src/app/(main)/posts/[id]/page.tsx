@@ -7,6 +7,7 @@ import { DeletePostButton } from "@/components/posts/delete-post-button";
 import { LikeButton, type ViewerStatus } from "@/components/posts/like-button";
 import { PostImages } from "@/components/posts/post-images";
 import { WorkoutCard } from "@/components/posts/workout-card";
+import { AuthorLink } from "@/components/users/author-link";
 import { toDisplayDate, toJstDate, toJstTime } from "@/lib/date";
 import { AppError } from "@/lib/errors";
 import { isId } from "@/lib/id";
@@ -55,12 +56,11 @@ async function Content({ params }: Pick<Props, "params">) {
 
   return (
     <article aria-label="投稿" className="flex w-full flex-col gap-3">
-      <header className="flex items-baseline gap-2">
-        <span className="font-bold">{post.author.displayName}</span>
-        <span className="text-sm text-neutral-500">@{post.author.handle}</span>
+      <header className="flex items-center gap-2">
+        <AuthorLink author={post.author} avatarSize={44} />
         <time
           dateTime={post.createdAt}
-          className="ml-auto text-xs text-neutral-500"
+          className="ml-auto shrink-0 text-xs text-neutral-500"
         >
           {toDisplayDate(toJstDate(createdAt))} {toJstTime(createdAt)}
         </time>

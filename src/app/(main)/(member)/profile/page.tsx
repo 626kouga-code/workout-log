@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import { LogoutButton } from "@/components/auth/logout-button";
-import { PagePlaceholder } from "@/components/page-placeholder";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { requireUser } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "プロフィール" };
 
+/** 下のタブの「プロフィール」：自分のプロフィール（/users/[handle]）へ移る */
 export default function ProfilePage() {
   return (
-    <>
-      <PagePlaceholder title="プロフィール" issue="#25 プロフィール" />
-      {/* 設定画面（#29）ができるまでの仮の置き場所 */}
-      <div className="mx-auto max-w-2xl px-4">
-        <LogoutButton />
-      </div>
-    </>
+    <Suspense fallback={<p className="sr-only">読み込み中</p>}>
+      <GoToMyProfile />
+    </Suspense>
   );
+}
+
+async function GoToMyProfile(): Promise<null> {
+  const user = await requireUser();
+  redirect(`/users/${user.handle}`);
 }

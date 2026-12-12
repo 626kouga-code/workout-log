@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { toDisplayDate, toJstDate, toJstTime } from "@/lib/date";
 import type { TimelinePost } from "@/server/posts/timeline-service";
+import { AuthorLink } from "@/components/users/author-link";
 import { LikeButton, type ViewerStatus } from "./like-button";
 import { WorkoutCard } from "./workout-card";
 
 /**
  * タイムラインの投稿 1 件（F-55・F-56）。投稿者・日時・本文・画像のサムネイル・ワークアウトの簡易カード。
- * 本文の部分が投稿詳細へのリンク（画像の拡大・自己ベスト・コメントを書く・削除は詳細で）。
+ * 投稿者（アイコン・名前）はプロフィールへ、本文の部分は投稿詳細へのリンク（画像の拡大・自己ベスト・コメントを書く・削除は詳細で）。
+ * リンクの中にリンクを入れられないので、投稿者の段と本文の段を分ける。
  * 下の段に、いいね（押せる）とコメント数。ボタンをリンクの中に入れないよう分ける。
  */
 export function PostCard({
@@ -23,24 +25,21 @@ export function PostCard({
       aria-labelledby={`post-${post.id}-author`}
       className="rounded-xl border border-neutral-200 bg-white"
     >
-      <Link
-        href={`/posts/${post.id}`}
-        className="flex flex-col gap-2 px-4 py-3 hover:bg-neutral-50"
-      >
-        <header className="flex items-baseline gap-2">
-          <span id={`post-${post.id}-author`} className="font-bold">
-            {post.author.displayName}
-          </span>
-          <span className="truncate text-sm text-neutral-500">
-            @{post.author.handle}
-          </span>
-          <time
-            dateTime={post.createdAt}
-            className="ml-auto shrink-0 text-xs text-neutral-500"
-          >
+      <header className="flex items-center gap-2 px-4 pt-3">
+        <AuthorLink author={post.author} nameId={`post-${post.id}-author`} />
+        <Link
+          href={`/posts/${post.id}`}
+          className="ml-auto shrink-0 text-xs text-neutral-500 hover:underline"
+        >
+          <time dateTime={post.createdAt}>
             {toDisplayDate(toJstDate(createdAt))} {toJstTime(createdAt)}
           </time>
-        </header>
+        </Link>
+      </header>
+      <Link
+        href={`/posts/${post.id}`}
+        className="flex flex-col gap-2 px-4 pt-2 pb-3 hover:bg-neutral-50"
+      >
         {post.body && (
           <p className="line-clamp-6 break-words whitespace-pre-wrap">
             {post.body}

@@ -97,6 +97,7 @@ describe("listHomeTimeline（F-55）", () => {
       id: friend,
       handle: "friend",
       displayName: "friendさん",
+      avatarUrl: null,
     });
   });
 });

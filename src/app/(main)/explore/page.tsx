@@ -50,7 +50,7 @@ async function ExploreTimeline() {
   );
   return (
     <Timeline
-      scope="explore"
+      source={{ scope: "explore" }}
       viewer={!user ? "guest" : user.emailVerified ? "verified" : "unverified"}
       initialPage={initialPage}
       emptyMessage="まだ投稿がありません。"
