@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BackButton } from "@/components/back-button";
+import { CommentSection } from "@/components/posts/comment-section";
 import { DeletePostButton } from "@/components/posts/delete-post-button";
+import { LikeButton, type ViewerStatus } from "@/components/posts/like-button";
 import { PostImages } from "@/components/posts/post-images";
 import { WorkoutCard } from "@/components/posts/workout-card";
 import { toDisplayDate, toJstDate, toJstTime } from "@/lib/date";
@@ -17,11 +20,12 @@ type Props = PageProps<"/posts/[id]">;
 /**
  * 投稿詳細（S-06、F-53・F-54）。ログインしていなくても見られる。
  * 本文・画像・添付したワークアウト・投稿者・日時。自分の投稿なら削除できる。
- * いいね・コメント（F-60〜）は #24 で足す。
+ * いいね（F-60）・コメントと返信（F-61〜F-63）も、ここで見る・書く。
  */
 export default function PostPage({ params }: Props) {
   return (
     <main className="mx-auto flex max-w-2xl flex-col items-start gap-3 px-4 py-6">
+      <BackButton />
       <Suspense
         fallback={<p className="text-sm text-neutral-500">読み込み中…</p>}
       >
@@ -43,6 +47,11 @@ async function Content({ params }: Pick<Props, "params">) {
     throw error;
   }
   const createdAt = new Date(post.createdAt);
+  const status: ViewerStatus = !viewer
+    ? "guest"
+    : viewer.emailVerified
+      ? "verified"
+      : "unverified";
 
   return (
     <article aria-label="投稿" className="flex w-full flex-col gap-3">
@@ -61,7 +70,20 @@ async function Content({ params }: Pick<Props, "params">) {
       )}
       <PostImages images={post.images} />
       {post.workout && <WorkoutCard workout={post.workout} />}
-      {post.isMine && <DeletePostButton postId={post.id} />}
+      <div className="flex items-center gap-2">
+        <LikeButton
+          postId={post.id}
+          initialCount={post.reactions.likeCount}
+          initialLiked={post.reactions.likedByMe}
+          viewer={status}
+        />
+        {post.isMine && <DeletePostButton postId={post.id} />}
+      </div>
+      <CommentSection
+        postId={post.id}
+        comments={post.comments}
+        viewer={status}
+      />
     </article>
   );
 }

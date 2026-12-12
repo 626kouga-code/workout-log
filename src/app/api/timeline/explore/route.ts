@@ -1,5 +1,6 @@
 import { isId } from "@/lib/id";
 import { parsePageParams } from "@/lib/pagination";
+import { getCurrentUser } from "@/server/auth/session";
 import { errorResponse, errorResponseFrom } from "@/server/http";
 import { listExploreTimeline } from "@/server/posts/timeline-service";
 
@@ -16,7 +17,8 @@ export async function GET(request: Request) {
     );
   }
   try {
-    return Response.json(await listExploreTimeline(page));
+    const user = await getCurrentUser();
+    return Response.json(await listExploreTimeline(page, user?.id ?? null));
   } catch (error) {
     return errorResponseFrom(error);
   }

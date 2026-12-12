@@ -43,13 +43,15 @@ async function GuestLinks() {
 async function ExploreTimeline() {
   // Cookie を読まない画面なので、ビルド時に一覧を固定しないよう、リクエストのたびに取ることを明示する
   await connection();
-  const initialPage = await listExploreTimeline({
-    cursor: null,
-    limit: PAGE_SIZE,
-  });
+  const user = await getCurrentUser();
+  const initialPage = await listExploreTimeline(
+    { cursor: null, limit: PAGE_SIZE },
+    user?.id ?? null,
+  );
   return (
     <Timeline
       scope="explore"
+      viewer={!user ? "guest" : user.emailVerified ? "verified" : "unverified"}
       initialPage={initialPage}
       emptyMessage="まだ投稿がありません。"
     />

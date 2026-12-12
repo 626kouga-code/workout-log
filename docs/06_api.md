@@ -23,7 +23,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 
 | 分類 | メソッドとパス | 概要 |
 | --- | --- | --- |
-| タイムライン | `GET /api/timeline/home` `GET /api/timeline/explore` | ホーム（自分とフォロー中のユーザー。ログイン必須）／全体（全員。ログイン不要）タイムラインの続き（無限スクロール）。`?cursor=<最後のid>&limit=20` → `{ items, nextCursor }`。並びとカーソルは投稿 ID（UUIDv7）の新しい順。添付ワークアウトは簡易カード（種目のまとめ・時間・総ボリューム。自己ベストは投稿詳細だけ） |
+| タイムライン | `GET /api/timeline/home` `GET /api/timeline/explore` | ホーム（自分とフォロー中のユーザー。ログイン必須）／全体（全員。ログイン不要）タイムラインの続き（無限スクロール）。`?cursor=<最後のid>&limit=20` → `{ items, nextCursor }`。並びとカーソルは投稿 ID（UUIDv7）の新しい順。添付ワークアウトは簡易カード（種目のまとめ・時間・総ボリューム。自己ベストは投稿詳細だけ）。いいね数・コメント数（削除されたものを除く）・見ている人がいいね済みかも、1 ページ分をまとめて数えて付ける |
 | | `GET /api/timeline/home/new-count?since=<id>` `GET /api/timeline/explore/new-count?since=<id>` | 新着件数（`since` より新しい、自分以外の投稿の数。未ログインなら全員分。ホームはフォロー中のユーザーだけ。30 秒ごとに取得する。F-57）。`{ count }` |
 | 投稿 | `GET /api/users/[handle]/posts` | プロフィールの投稿一覧の続き |
 | 記録 | `GET /api/workouts?cursor=&exerciseId=&bodyPart=` | 履歴リストの続き（本人のみ） |
@@ -56,8 +56,8 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `updateTargetWeight({ targetWeightKg })` | 目標体重の設定・解除（null で解除。F-42） |
 | 投稿 | `createPost({ body, imageIds, workoutId? })` | 投稿の作成。メールアドレスの確認が必要。imageIds は本人の・まだ投稿に使われていない画像に限る（1 枚でも違えば投稿ごと取り消す）。並び順は指定どおり。workoutId は本人の終了済みワークアウトに限る |
 | | `deletePost` | 投稿の削除（本人のみ。画像の行は外部キーで一緒に消え、S3 のファイルはそのあとに消す。添付したワークアウトは消さない） |
-| いいね | `likePost` `unlikePost` | いいね・取り消し（冪等。`{ liked, likeCount }` を返す） |
-| コメント | `createComment({ postId, body, parentId? })` `deleteComment` | コメント・返信の作成、削除 |
+| いいね | `likePost` `unlikePost` | いいね・取り消し（冪等。`{ liked, likeCount }` を返す）。二重のいいねは主キーで防ぐ（同時に押されても 1 件）。タイムラインの各投稿・投稿詳細から押せる |
+| コメント | `createComment({ postId, body, parentId? })` `deleteComment` | コメント・返信の作成、削除。返信への返信は最上位のコメントにぶら下げ、相手を `reply_to_user_id` に入れる（「@ユーザー」表示）。削除されたコメントには返信できない。削除は本人のみ：返信が付いた最上位のコメントは本文を消して論理削除、それ以外は行ごと消し、論理削除した親に返信が残らなくなったら親も消す |
 | フォロー | `follow` `unfollow` | フォロー・解除（冪等） |
 | 通知 | `markNotificationsRead` | 通知一覧を開いたときに既読にする |
 

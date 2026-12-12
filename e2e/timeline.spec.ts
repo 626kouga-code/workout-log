@@ -57,6 +57,9 @@ test("タイムライン：全体には全員の投稿、ホームには自分�
   await expect(page.getByRole("article", { name: "投稿" })).toContainText(
     othersPost,
   );
+  // 「← 戻る」で、開いたもとの一覧に戻る
+  await page.getByRole("button", { name: "← 戻る" }).click();
+  await expect(page).toHaveURL("/explore");
 
   // ログインしていなくても全体は見られる
   const guest = await browser.newPage();
@@ -65,7 +68,9 @@ test("タイムライン：全体には全員の投稿、ホームには自分�
   await expect(
     guest.getByRole("list", { name: "みんなの投稿" }).getByText(othersPost),
   ).toBeVisible();
-  await expect(guest.getByRole("link", { name: "ログイン" })).toBeVisible();
+  await expect(
+    guest.getByRole("link", { name: "ログイン", exact: true }),
+  ).toBeVisible();
   await guest.close();
   await other.context().close();
 });
