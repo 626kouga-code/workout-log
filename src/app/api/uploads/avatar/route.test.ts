@@ -5,6 +5,10 @@ import { AppError } from "@/lib/errors";
 
 const getCurrentUser = vi.fn();
 const uploadAvatar = vi.fn();
+const purgeStorageDeletions = vi.fn();
+const after = vi.fn();
+
+vi.mock("next/server", () => ({ after }));
 
 vi.mock("@/server/auth/session", () => ({ getCurrentUser }));
 vi.mock("@/server/images/image-processing", () => ({
@@ -13,6 +17,9 @@ vi.mock("@/server/images/image-processing", () => ({
   },
 }));
 vi.mock("@/server/users/profile-service", () => ({ uploadAvatar }));
+vi.mock("@/server/storage/storage-deletions", () => ({
+  purgeStorageDeletions,
+}));
 
 const { POST } = await import("./route");
 
@@ -55,6 +62,8 @@ describe("POST /api/uploads/avatar", () => {
       .mockReset()
       .mockResolvedValue({ id: "user-1", emailVerified: true });
     uploadAvatar.mockReset().mockResolvedValue("/api/avatars/user-1?v=new");
+    purgeStorageDeletions.mockReset();
+    after.mockReset();
   });
 
   it("画像と切り抜く範囲を受け取り、新しいアイコンの URL を返す", async () => {
@@ -68,6 +77,10 @@ describe("POST /api/uploads/avatar", () => {
       expect.any(Buffer),
       CROP,
     );
+    // 退会で消し残した S3 のファイルの掃除を、応答のあとに予約する
+    expect(after).toHaveBeenCalledTimes(1);
+    await after.mock.calls[0][0]();
+    expect(purgeStorageDeletions).toHaveBeenCalled();
   });
 
   it("メールアドレスが未確認でも変えられる（プロフィール編集は SNS の操作ではない）", async () => {

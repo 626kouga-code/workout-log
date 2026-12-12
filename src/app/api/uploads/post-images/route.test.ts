@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 const getCurrentUser = vi.fn();
 const uploadPostImage = vi.fn();
 const purgeUnusedPostImages = vi.fn();
+const purgeStorageDeletions = vi.fn();
 const after = vi.fn();
 
 vi.mock("next/server", () => ({ after }));
@@ -23,6 +24,10 @@ vi.mock("@/server/images/image-processing", () => ({
 vi.mock("@/server/images/post-image-service", () => ({
   uploadPostImage,
   purgeUnusedPostImages,
+}));
+
+vi.mock("@/server/storage/storage-deletions", () => ({
+  purgeStorageDeletions,
 }));
 
 const { POST } = await import("./route");
@@ -64,17 +69,19 @@ describe("POST /api/uploads/post-images", () => {
       .mockReset()
       .mockResolvedValue({ id: "img-1", width: 640, height: 480 });
     purgeUnusedPostImages.mockReset();
+    purgeStorageDeletions.mockReset();
     after.mockReset();
   });
 
-  it("画像を受け取り、一時的な画像 ID を 201 で返し、古い画像の掃除を応答のあとに予約する", async () => {
+  it("画像を受け取り、一時的な画像 ID を 201 で返し、古い画像と退会の消し残しの掃除を応答のあとに予約する", async () => {
     const res = await POST(request(formWith(png())));
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ id: "img-1", width: 640, height: 480 });
     expect(uploadPostImage).toHaveBeenCalledWith("user-1", expect.any(Buffer));
     expect(after).toHaveBeenCalledTimes(1);
-    after.mock.calls[0][0]();
+    await after.mock.calls[0][0]();
     expect(purgeUnusedPostImages).toHaveBeenCalled();
+    expect(purgeStorageDeletions).toHaveBeenCalled();
   });
 
   it("別のサイトからの送信は 403", async () => {

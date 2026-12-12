@@ -57,16 +57,25 @@ export async function putObject(
   );
 }
 
-/** まとめて消す（1 回 1000 件まで。S3 の制限） */
+/**
+ * まとめて消す（1 回 1000 件まで。S3 の制限）。
+ * S3 は一部のファイルだけ消せなかったときも成功で返し、失敗を `Errors` に入れるので、そのときは例外にする
+ * （無いファイルを消すのは成功扱い）。
+ */
 export async function deleteObjects(keys: string[]): Promise<void> {
   for (let i = 0; i < keys.length; i += 1000) {
     const chunk = keys.slice(i, i + 1000);
-    await getClient().send(
+    const response = await getClient().send(
       new DeleteObjectsCommand({
         Bucket: bucket(),
         Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true },
       }),
     );
+    if (response.Errors && response.Errors.length > 0) {
+      throw new Error(
+        `S3 のファイルを ${response.Errors.length} 件消せませんでした（最初: ${response.Errors[0].Key} ${response.Errors[0].Code}）`,
+      );
+    }
   }
 }
 
