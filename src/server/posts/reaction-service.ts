@@ -4,6 +4,12 @@ import { newId } from "@/lib/id";
 import type { CommentData } from "@/lib/validation/comment";
 import { assertEmailVerified } from "@/server/auth/email-verification";
 import { db } from "@/server/db";
+import { withDeadlockRetry } from "@/server/db-retry";
+import {
+  notify,
+  removeCommentNotifications,
+  removeLikeNotification,
+} from "@/server/notifications/notification-service";
 
 /**
  * いいね（F-60）とコメント・返信（F-61〜F-63）。
@@ -24,63 +30,87 @@ export type PostReactions = {
   likedByMe: boolean;
 };
 
-async function assertPostExists(postId: string): Promise<void> {
+/** 投稿があるか確かめ、投稿者の ID を返す（通知の受け取り手） */
+async function findPostAuthor(postId: string): Promise<string> {
   const post = await db.post.findUnique({
     where: { id: postId },
-    select: { id: true },
+    select: { userId: true },
   });
   if (!post) throw new AppError("NOT_FOUND", POST_NOT_FOUND);
+  return post.userId;
 }
 
 const countLikes = (postId: string) => db.like.count({ where: { postId } });
 
 /**
  * いいねする（冪等）。すでにいいね済みでも二重にはならない（主キーと skipDuplicates）。
- * 同時に 2 回押されても、どちらも成功として扱う。
+ * 同時に 2 回押されても、どちらも成功として扱う。投稿者に通知する（実際に増えたときだけ。F-80）。
  */
 export async function likePost(
   user: Actor,
   postId: string,
 ): Promise<LikeState> {
   assertEmailVerified(user);
-  await assertPostExists(postId);
-  await db.like.createMany({
-    data: [{ userId: user.id, postId }],
-    skipDuplicates: true,
-  });
+  const authorId = await findPostAuthor(postId);
+  await withDeadlockRetry(() =>
+    db.$transaction(async (tx) => {
+      const { count } = await tx.like.createMany({
+        data: [{ userId: user.id, postId }],
+        skipDuplicates: true,
+      });
+      // すでにいいね済みだったときは、通知を重ねない
+      if (count > 0) {
+        await notify(tx, {
+          recipientId: authorId,
+          actorId: user.id,
+          type: "LIKE",
+          postId,
+        });
+      }
+    }),
+  );
   return { liked: true, likeCount: await countLikes(postId) };
 }
 
-/** いいねを取り消す（冪等。いいねしていなくても成功） */
+/** いいねを取り消す（冪等。いいねしていなくても成功）。いいねの通知も消す */
 export async function unlikePost(
   user: Actor,
   postId: string,
 ): Promise<LikeState> {
   assertEmailVerified(user);
-  await assertPostExists(postId);
-  await db.like.deleteMany({ where: { userId: user.id, postId } });
+  await findPostAuthor(postId);
+  await withDeadlockRetry(() =>
+    db.$transaction(async (tx) => {
+      await tx.like.deleteMany({ where: { userId: user.id, postId } });
+      await removeLikeNotification(tx, user.id, postId);
+    }),
+  );
   return { liked: false, likeCount: await countLikes(postId) };
 }
 
 /**
  * コメント・返信を書く。返信は 1 段まで：返信への返信は、元のコメントへの返信として
  * 相手の「@ユーザー」を付けて並べる（F-62）。削除されたコメントには返信できない。
+ * 通知（F-80）：最上位のコメントは投稿者へ、返信は返信された人へ（投稿者には送らない）。
  */
 export async function createComment(
   user: Actor,
   input: CommentData,
 ): Promise<string> {
   assertEmailVerified(user);
-  await assertPostExists(input.postId);
+  const authorId = await findPostAuthor(input.postId);
 
   let parentId: string | null = null;
   let replyToUserId: string | null = null;
+  // 返信された人（返信したコメントの書き手。退会していれば null）
+  let repliedUserId: string | null = null;
   if (input.parentId) {
     const target = await db.comment.findFirst({
       where: { id: input.parentId, postId: input.postId, deletedAt: null },
       select: { id: true, parentId: true, userId: true },
     });
     if (!target) throw new AppError("NOT_FOUND", COMMENT_NOT_FOUND);
+    repliedUserId = target.userId;
     if (target.parentId) {
       // 返信への返信：最上位のコメントに並べ、相手を @ で示す
       parentId = target.parentId;
@@ -91,15 +121,24 @@ export async function createComment(
   }
 
   const id = newId();
-  await db.comment.create({
-    data: {
-      id,
+  await db.$transaction(async (tx) => {
+    await tx.comment.create({
+      data: {
+        id,
+        postId: input.postId,
+        userId: user.id,
+        parentId,
+        replyToUserId,
+        body: input.body,
+      },
+    });
+    await notify(tx, {
+      recipientId: input.parentId ? repliedUserId : authorId,
+      actorId: user.id,
+      type: input.parentId ? "REPLY" : "COMMENT",
       postId: input.postId,
-      userId: user.id,
-      parentId,
-      replyToUserId,
-      body: input.body,
-    },
+      commentId: id,
+    });
   });
   return id;
 }
@@ -129,6 +168,8 @@ export async function deleteComment(
         where: { id: comment.id },
         data: { deletedAt: new Date(), body: "" },
       });
+      // 行は残るので、このコメントの通知は自分で消す（行ごと消す場合は外部キーで消える）
+      await removeCommentNotifications(tx, comment.id);
       return;
     }
 

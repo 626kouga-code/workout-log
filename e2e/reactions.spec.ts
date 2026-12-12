@@ -41,6 +41,8 @@ test("いいね・コメント・返信：いいねは二重にならず、返�
   await likeButton(fanPage).click();
   await expect(likeButton(fanPage)).toHaveAccessibleName("いいね 1 件");
   await expect(likeButton(fanPage)).toHaveAttribute("aria-pressed", "true");
+  // 保存が終わる（ボタンが押せるようになる）のを待つ
+  await expect(likeButton(fanPage)).toBeEnabled();
   // 再読み込みしても 1 件のまま（保存されている）
   await fanPage.reload();
   await expect(likeButton(fanPage)).toHaveAccessibleName("いいね 1 件");

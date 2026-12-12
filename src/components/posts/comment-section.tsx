@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toDisplayDate, toJstDate, toJstTime } from "@/lib/date";
 import {
   COMMENT_BODY_MAX_LENGTH,
@@ -30,6 +30,16 @@ export function CommentSection({
   comments: CommentThread[];
   viewer: ViewerStatus;
 }) {
+  // 通知から「#comment-…」付きで来たとき、コメント欄は後から届く（Suspense）ので、
+  // ブラウザのアンカー移動が間に合わない。表示されたあとで自分でそこまで移る
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#comment-")) return;
+    document
+      .getElementById(decodeURIComponent(hash.slice(1)))
+      ?.scrollIntoView({ block: "start" });
+  }, []);
+
   const count = comments.reduce(
     (sum, thread) =>
       sum +
@@ -138,8 +148,10 @@ function CommentItem({
 
   return (
     <article
+      // 通知（#27）から、このコメントへ直接飛べるように
+      id={`comment-${comment.id}`}
       aria-label={`${name}さんのコメント`}
-      className="flex flex-col gap-1"
+      className="flex scroll-mt-4 flex-col gap-1"
     >
       <header className="flex items-baseline gap-2 text-sm">
         <span className="font-bold">{name}</span>

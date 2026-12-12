@@ -9,7 +9,8 @@ import { RecordingBar } from "@/components/workouts/recording-bar";
 /** ナビゲーション付きの画面の枠 */
 export default function MainLayout({ children }: { children: ReactNode }) {
   return (
-    <>
+    // ナビ（通知の未読数）でも TanStack Query を使うので、全体を囲む
+    <QueryProvider>
       {/* 現在の URL は、表示する画面によってはリクエスト時まで分からないため、
           Suspense で囲み、分かるまではタブを強調しないナビを出しておく */}
       <Suspense fallback={<NavView pathname={null} />}>
@@ -21,7 +22,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <VerifyEmailBanner />
         </Suspense>
-        <QueryProvider>{children}</QueryProvider>
+        {children}
         {/* 記録中のワークアウトがあれば、タブの上に「記録中」のバーを出す。
             どの画面かで出し分けるので、URL が分かるまで待つ */}
         <Suspense fallback={null}>
@@ -29,6 +30,6 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         </Suspense>
       </div>
       <ServiceWorker />
-    </>
+    </QueryProvider>
   );
 }
