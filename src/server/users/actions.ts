@@ -15,7 +15,7 @@ import {
 import { HANDLE_PATTERN } from "@/lib/validation/auth";
 import { profileSchema, type ProfileInput } from "@/lib/validation/profile";
 import { settingsSchema, type Settings } from "@/lib/validation/settings";
-import { endSession, getCurrentUser } from "@/server/auth/session";
+import { getCurrentUser } from "@/server/auth/session";
 import { deleteAccount } from "./account-service";
 import { follow, unfollow, type FollowState } from "./follow-service";
 import { updateProfile } from "./profile-service";
@@ -89,8 +89,14 @@ export async function unfollowAction(
 }
 
 /**
- * 退会（F-06）。パスワードを確かめて、アカウントと本人のデータを消し、Cookie も消す。
+ * 退会（F-06）。パスワードを確かめて、アカウントと本人のデータを消す。
  * 端末に保存した記録（IndexedDB）は画面側で消してからトップへ移るので、ここでは移動しない。
+ *
+ * Cookie はここでは消さない。Server Action で Cookie を変えると、Next.js が今の画面（退会画面）を
+ * 作り直し、ログインが必要な画面の枠（requireUser）がログイン画面へ移してしまう
+ * （画面側が端末のデータを消して全体タイムラインへ移るより先に）。
+ * セッションの行は外部キーで消えているので、残った Cookie は期限切れと同じ扱いになり、
+ * 次にログインしたときに上書きされる。
  */
 export async function deleteAccountAction(
   input: DeleteAccountInput,
@@ -104,7 +110,5 @@ export async function deleteAccountAction(
   } catch (error) {
     return fromError(error);
   }
-  // セッションの行は外部キーで消えているので、残った Cookie を消す
-  await endSession();
   return ok();
 }

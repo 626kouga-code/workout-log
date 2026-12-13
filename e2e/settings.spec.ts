@@ -38,6 +38,8 @@ test("設定：プロフィールの歯車から開き、画面スリープ防�
 });
 
 test("他人のプロフィールには歯車が出ない", async ({ page, browser }) => {
+  // 2 人分の登録をするので時間がかかる
+  test.slow();
   const other = await signUp(page);
   const context = await browser.newContext();
   const viewer = await context.newPage();

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DeleteAccountForm } from "@/components/users/delete-account-form";
-import { getCurrentUser } from "@/server/auth/session";
+import { requireUser } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "退会" };
 
@@ -48,24 +48,7 @@ export default function DeleteAccountPage() {
 }
 
 async function Content() {
-  // ログインしていなくてもログイン画面へは飛ばさない（requireUser を使わない）。
-  // 退会の Server Action が Cookie を消すと、Next.js がこの画面を作り直す。そこで飛ばすと、
-  // フォームが端末のデータを消して全体タイムラインへ移るより先にログイン画面へ移ってしまう。
-  // Cookie がなければ proxy がログイン画面へ回すので、ここに来るのはセッションが切れたときだけ。
-  const user = await getCurrentUser();
-  if (!user) {
-    return (
-      <p className="text-sm">
-        ログインし直してください。{" "}
-        <Link
-          href="/login?next=%2Fsettings%2Faccount"
-          className="text-blue-600 underline"
-        >
-          ログイン
-        </Link>
-      </p>
-    );
-  }
+  await requireUser();
   return (
     <>
       <p className="text-sm">確認のため、パスワードを入力してください。</p>
