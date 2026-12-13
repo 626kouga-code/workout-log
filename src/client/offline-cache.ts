@@ -1,3 +1,4 @@
+import { isCacheablePage, offlinePageKey } from "@/lib/offline-page-cache";
 import { OFFLINE_PAGE_CACHE, RECORD_PAGE } from "@/lib/offline-pages";
 
 const hasCacheApi = () => typeof caches !== "undefined";
@@ -12,9 +13,9 @@ export async function warmOfflinePages(): Promise<void> {
   try {
     const response = await fetch(RECORD_PAGE);
     // ログイン画面へ飛ばされたときなどは保存しない
-    if (!response.ok || response.redirected) return;
+    if (!isCacheablePage(response)) return;
     const cache = await caches.open(OFFLINE_PAGE_CACHE);
-    await cache.put(new URL(RECORD_PAGE, location.origin).href, response);
+    await cache.put(offlinePageKey(RECORD_PAGE, location.origin), response);
   } catch {
     // 圏外など。保存済みのものがあればそれを使う
   }
