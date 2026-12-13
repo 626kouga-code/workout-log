@@ -95,6 +95,19 @@ describe("WorkoutLogBase", () => {
     template.resourceCountIs("AWS::SNS::Subscription", 1);
   });
 
+  it("送信元と送信先が同じアドレスなら、SES の確認は 1 つだけ作る", () => {
+    const app = new App();
+    const same = Template.fromStack(
+      new BaseStack(app, "Same", {
+        env: { region: "ap-northeast-1" },
+        alertEmail: "me@example.com",
+        senderEmail: "me@example.com",
+        recipientEmails: ["me@example.com", "friend@example.com"],
+      }),
+    );
+    same.resourceCountIs("AWS::SES::EmailIdentity", 2);
+  });
+
   it("メールアドレスを渡さなければ、メールに関わるものは作らない", () => {
     const bare = synth(false);
     bare.resourceCountIs("AWS::Budgets::Budget", 0);

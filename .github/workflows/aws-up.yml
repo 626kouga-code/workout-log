@@ -93,7 +93,8 @@ jobs:
         working-directory: infra
         env:
           IMAGE_TAG: ${{ github.sha }}
-          SENDER_EMAIL: ${{ vars.SES_SENDER_EMAIL }}
+          # 公開リポジトリのログは誰でも見られるので、メールアドレスはシークレットで渡す（ログでは *** になる）
+          SENDER_EMAIL: ${{ secrets.SES_SENDER_EMAIL }}
           SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
           ENDPOINT: ${{ steps.plan.outputs.endpoint }}
         run: |
