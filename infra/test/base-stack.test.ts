@@ -41,6 +41,22 @@ describe("WorkoutLogBase", () => {
     });
   });
 
+  it("OIDC プロバイダは作らず、アカウントにあるものを使う（1 つのアカウントに 1 つしか作れないため）", () => {
+    template.resourceCountIs("AWS::IAM::OIDCProvider", 0);
+    template.resourceCountIs("Custom::AWSCDKOpenIdConnectProvider", 0);
+    const [role] = Object.values(
+      template.findResources("AWS::IAM::Role", {
+        Properties: { RoleName: "workout-log-github-deploy" },
+      }),
+    );
+    const principal = JSON.stringify(
+      role.Properties.AssumeRolePolicyDocument.Statement[0].Principal,
+    );
+    expect(principal).toContain(
+      ":oidc-provider/token.actions.githubusercontent.com",
+    );
+  });
+
   it("画像のバケットは非公開で、環境を消しても残す", () => {
     template.hasResource("AWS::S3::Bucket", {
       DeletionPolicy: "Retain",

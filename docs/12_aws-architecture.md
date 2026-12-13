@@ -59,7 +59,7 @@ flowchart LR
 | タスクロール | アプリ | 決まった S3 バケットの読み書きと削除、SES の送信だけ |
 | タスク実行ロール | ECS | イメージの取得、ログの書き込み、DB の秘密情報の読み取り |
 | インフラロール | ECS Express Mode | ALB・セキュリティグループ・証明書などを作る（AWS 管理ポリシー `AmazonECSInfrastructureRoleforExpressGatewayServices`） |
-| デプロイ用ロール | GitHub Actions | OIDC 連携で、このリポジトリの main ブランチからだけ使える。CDK のデプロイ（`cdk bootstrap` が作ったロールを借りる）、ECR へのイメージの登録、スナップショットの検索と削除、画像の削除 |
+| デプロイ用ロール | GitHub Actions | OIDC 連携で、このリポジトリの main ブランチからだけ使える。OIDC プロバイダはアカウントに 1 つしか作れないので、SNSアプリと共有する（ロールはアプリごとに別）。CDK のデプロイ（`cdk bootstrap` が作ったロールを借りる）、ECR へのイメージの登録、スナップショットの検索と削除、画像の削除 |
 
 長期のアクセスキーはどこにも保存しない。
 
@@ -72,7 +72,7 @@ flowchart LR
 
 | スタック | 中身 | 作り方 |
 | --- | --- | --- |
-| `WorkoutLogBase`（常に残す） | GitHub の OIDC とデプロイ用ロール、ECR、S3（画像）、通知の SNS トピック、予算アラート、SES の送信元・送信先の確認 | 手元から 1 回だけ作る。料金はほぼかからない |
+| `WorkoutLogBase`（常に残す） | GitHub Actions のデプロイ用ロール（OIDC プロバイダはアカウントにあるものを使う）、ECR、S3（画像）、通知の SNS トピック、予算アラート、SES の送信元・送信先の確認 | 手元から 1 回だけ作る。料金はほぼかからない |
 | `WorkoutLogEnv`（作って消す） | VPC、RDS、Express Mode のサービス（ALB などは Express Mode が作る）、ロール、ログ、アラーム | `aws-up` で作り、`aws-down` で消す |
 
 2 つのスタックの間では値を受け渡さず、決まった名前（`infra/lib/config.ts`）で参照する。CloudFormation のエクスポートでつなぐと、Env があるあいだ Base を変更できなくなるため。
