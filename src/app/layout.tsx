@@ -6,7 +6,11 @@ export const metadata: Metadata = {
   title: { default: "Workout Log", template: "%s | Workout Log" },
   description: "筋トレの記録と共有",
   // iPhone でホーム画面から開いたときも、ブラウザの枠なしで表示する
-  appleWebApp: { capable: true, title: "Workout Log", statusBarStyle: "default" },
+  appleWebApp: {
+    capable: true,
+    title: "Workout Log",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {

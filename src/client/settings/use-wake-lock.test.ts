@@ -54,7 +54,9 @@ describe("記録中に画面を消さない（useWakeLock）", () => {
     const { rerender } = renderHook(({ active }) => useWakeLock(active), {
       initialProps: { active: true },
     });
-    await waitFor(() => expect(wakeLock.request).toHaveBeenCalledWith("screen"));
+    await waitFor(() =>
+      expect(wakeLock.request).toHaveBeenCalledWith("screen"),
+    );
 
     rerender({ active: false });
     await waitFor(() => expect(wakeLock.sentinels[0].released).toBe(true));

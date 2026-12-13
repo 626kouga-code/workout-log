@@ -57,9 +57,7 @@ test("Web App Manifest：ホーム画面に追加すると全画面で起動す�
   request,
 }) => {
   await page.goto("/explore");
-  const href = await page
-    .locator('link[rel="manifest"]')
-    .getAttribute("href");
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   expect(href).toBeTruthy();
 
   const response = await request.get(href!);
