@@ -45,7 +45,7 @@ GitHub Actions を使う。
 - 入力：`aws-up` は「前回のスナップショットから復元するか」（既定は復元する）、`aws-down` は「画像も消すか」（既定は残す）
 - 環境があるときに `aws-up` を流すと、イメージだけを入れ替える（DB は作り直さない）
 - 2 つは同時に動かさない（`concurrency`）
-- 使う GitHub の変数（Settings → Secrets and variables → Actions → Variables）：`AWS_DEPLOY_ROLE_ARN`（デプロイ用ロール）、`SES_SENDER_EMAIL`（確認メールの送信元）。秘密の値はない
+- 使う GitHub の設定（Settings → Secrets and variables → Actions）：変数（Variables）の `AWS_DEPLOY_ROLE_ARN`（デプロイ用ロール）と、シークレット（Secrets）の `SES_SENDER_EMAIL`（確認メールの送信元）。メールアドレスは、公開リポジトリのログに出ないようシークレットにする
 - コンテナイメージは x86 で作る（[CPU の種類](12_aws-architecture.md#各サービスの役割と設定)）
 - データベースのマイグレーション（`prisma migrate deploy`）と初期データ（`prisma db seed`）は、コンテナの起動時に流す（`scripts/start.mjs`）。どちらも何度流しても同じ結果になる。失敗したらコンテナが止まり、ECS が起動し直す。ワークフローから DB（プライベートサブネット）へつなぐ経路を作らずに済む
 

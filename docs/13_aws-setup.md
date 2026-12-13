@@ -67,14 +67,21 @@ npx cdk deploy WorkoutLogBase \
 - AWS Notifications の「Subscription Confirmation」（`alertEmail` 宛て）
 - Amazon Web Services の「Email Address Verification Request」（`senderEmail` と `recipientEmails` の各アドレス宛て）
 
-### 5. GitHub に変数を設定する
+### 5. GitHub に変数とシークレットを設定する
 
-リポジトリの Settings → Secrets and variables → Actions → **Variables** に次の 2 つを足す。どちらも秘密の値ではない（アクセスキーは使わない）。
+リポジトリの Settings → Secrets and variables → Actions に次の 2 つを足す。アクセスキーは使わない。
 
-| 名前 | 値 |
-| --- | --- |
-| `AWS_DEPLOY_ROLE_ARN` | 手順 3 の出力の `DeployRoleArn` |
-| `SES_SENDER_EMAIL` | `senderEmail` と同じアドレス |
+| 種類 | 名前 | 値 |
+| --- | --- | --- |
+| Variables | `AWS_DEPLOY_ROLE_ARN` | 手順 3 の出力の `DeployRoleArn` |
+| Secrets | `SES_SENDER_EMAIL` | `senderEmail` と同じアドレス。公開リポジトリの Actions のログは誰でも見られるので、シークレットにしてログで伏せる |
+
+`gh` で設定するなら：
+
+```bash
+gh variable set AWS_DEPLOY_ROLE_ARN --body "<DeployRoleArn>"
+gh secret set SES_SENDER_EMAIL      # 聞かれたらアドレスを入れる
+```
 
 ## 環境を作る・消す
 

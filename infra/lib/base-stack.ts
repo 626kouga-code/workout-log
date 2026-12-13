@@ -172,9 +172,11 @@ export class BaseStack extends Stack {
     }
 
     // --- SES：送信元と、確認用の送信先（サンドボックスなので、送信先も確認が要る） ---
-    for (const [i, email] of [senderEmail, ...recipientEmails]
-      .filter((e): e is string => Boolean(e))
-      .entries()) {
+    // 送信元と送信先が同じアドレスのこともあるので、重複を除く（同じアドレスは 2 つ作れない）
+    const emails = new Set(
+      [senderEmail, ...recipientEmails].filter((e): e is string => Boolean(e)),
+    );
+    for (const [i, email] of [...emails].entries()) {
       new ses.EmailIdentity(this, `EmailIdentity${i}`, {
         identity: ses.Identity.email(email),
       });
