@@ -47,6 +47,8 @@ COPY scripts/start.mjs scripts/database-url.mjs ./scripts/
 
 # RDS の CA 証明書（全リージョン分）。サーバーの証明書を確かめるのに使う
 ADD --chmod=444 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
+# --chmod は自動で作ったフォルダにも付くので、node ユーザーが中に入れるよう直す
+RUN chmod 755 /app/certs
 
 USER node
 EXPOSE 3000
