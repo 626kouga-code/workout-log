@@ -20,7 +20,7 @@
 | グラフ | Recharts | 種目別の推移、体重、週間サマリー |
 | 画像処理 | sharp | 形式の判定、Exif の除去、向きの補正、リサイズ、WebP への変換 |
 | 画像の保存先 | AWS S3（AWS SDK for JavaScript v3） | ローカルでは S3 互換の S3Mock を使う（SNSアプリで動作実績がある） |
-| メール送信 | Nodemailer（本番は AWS SES の SMTP、ローカルは Mailpit） | メールアドレス確認（F-02）のメール |
+| メール送信 | Nodemailer（本番は AWS SES の API（`@aws-sdk/client-sesv2`）、ローカルは Mailpit の SMTP） | メールアドレス確認（F-02）のメール。本番は ECS のタスクロールの権限で送るので、SMTP のパスワードを持たない。`MAIL_TRANSPORT=ses` で切り替える（`src/server/mail.ts`） |
 | 端末への保存 | IndexedDB（Dexie.js） | 圏外での記録と送信待ちの変更の保存（F-16） |
 | PWA | Web App Manifest、Service Worker（Serwist） | ホーム画面への追加、静的ファイルのキャッシュ |
 | 日付処理 | date-fns ＋ @date-fns/tz | 日本時間の「実施日」の扱い、週の区切り（月曜始まり）。`src/lib/date.ts` にまとめる |

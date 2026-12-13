@@ -2,7 +2,7 @@
 import "dotenv/config";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { toPoolConfig } from "../src/server/db-config";
+import { readSslCa, toPoolConfig } from "../src/server/db-config";
 import { seedPresetExercises } from "../src/server/exercises/seed";
 
 async function main() {
@@ -10,7 +10,7 @@ async function main() {
   if (!url) throw new Error("DATABASE_URL が設定されていません（.env を確認）");
 
   const db = new PrismaClient({
-    adapter: new PrismaMariaDb(toPoolConfig(url)),
+    adapter: new PrismaMariaDb(toPoolConfig(url, readSslCa())),
   });
   try {
     await seedPresetExercises(db);

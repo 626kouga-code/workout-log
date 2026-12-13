@@ -89,7 +89,7 @@ jobs:
   build:
     name: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,6 +98,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # 本番のコンテナイメージが作れることを確かめる（AWS に置くのは ARM 版。docs/09_ci-cd.md）
+      - run: docker build -t workout-log:ci .
 
   e2e:
     name: e2e
