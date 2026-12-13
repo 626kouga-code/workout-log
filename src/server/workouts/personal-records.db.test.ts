@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { Prisma } from "@/generated/prisma/client";
 import { newId } from "@/lib/id";
 import type { ChangeInput } from "@/lib/validation/workout-sync";
 import { db } from "@/server/db";
 import { PRESET_EXERCISES } from "@/server/exercises/presets";
 import { getOfflineData } from "./offline-data";
+import { getCurrentBests, judgePersonalRecords } from "./personal-records";
 import { applyChanges } from "./sync-service";
 
 const preset = (name: string) =>
@@ -229,4 +231,80 @@ describe("offline-data の自己ベストの現在値", () => {
     ]);
     expect((await getOfflineData(other)).personalRecords).toEqual([]);
   });
+});
+
+describe("性能（非機能要件：3 年分で 1 秒以内）", () => {
+  it(
+    "500 ワークアウト・2 万セットで、自己ベストの現在値と、同期での更新の判定がそれぞれ 1 秒以内に返る",
+    { timeout: 120_000 },
+    async () => {
+      const exerciseIds = [
+        BENCH,
+        PUSH_UP,
+        PLANK,
+        preset("スクワット"),
+        preset("デッドリフト"),
+      ];
+      const workouts: Prisma.WorkoutCreateManyInput[] = [];
+      const workoutExercises: Prisma.WorkoutExerciseCreateManyInput[] = [];
+      const sets: Prisma.WorkoutSetCreateManyInput[] = [];
+      // 約 2 日おきに 500 回（3 年弱）。1 回 5 種目 × 8 セット = 40 セット
+      for (let w = 0; w < 500; w++) {
+        const startedAt = new Date(NOW.getTime() - (500 - w) * 2 * 86_400_000);
+        const workoutId = newId();
+        workouts.push({
+          id: workoutId,
+          userId: me,
+          performedOn: new Date(
+            `${startedAt.toISOString().slice(0, 10)}T00:00:00.000Z`,
+          ),
+          startedAt,
+          finishedAt: new Date(startedAt.getTime() + 3_600_000),
+          clientUpdatedAt: startedAt,
+        });
+        exerciseIds.forEach((exerciseId, e) => {
+          const workoutExerciseId = newId();
+          workoutExercises.push({
+            id: workoutExerciseId,
+            workoutId,
+            exerciseId,
+            sortOrder: e,
+            clientUpdatedAt: startedAt,
+          });
+          for (let s = 0; s < 8; s++) {
+            sets.push({
+              id: newId(),
+              workoutExerciseId,
+              sortOrder: s,
+              weightKg: exerciseId === PUSH_UP ? null : 40 + ((w + s) % 60),
+              reps: exerciseId === PLANK ? null : 1 + ((w + e + s) % 12),
+              durationSeconds: exerciseId === PLANK ? 30 + s * 10 : null,
+              completedAt: startedAt,
+              clientUpdatedAt: startedAt,
+            });
+          }
+        });
+      }
+      await db.workout.createMany({ data: workouts });
+      await db.workoutExercise.createMany({ data: workoutExercises });
+      for (let i = 0; i < sets.length; i += 5000) {
+        await db.workoutSet.createMany({ data: sets.slice(i, i + 5000) });
+      }
+      expect(sets).toHaveLength(20_000);
+
+      let started = performance.now();
+      const bests = await getCurrentBests(me);
+      const bestsMs = performance.now() - started;
+
+      // 最新のワークアウトの 40 セットを、同期で送ったものとして判定する
+      const latestSetIds = sets.slice(-40).map((set) => set.id!);
+      started = performance.now();
+      await judgePersonalRecords(me, latestSetIds);
+      const judgeMs = performance.now() - started;
+
+      expect(bests).toHaveLength(exerciseIds.length);
+      expect(bestsMs).toBeLessThan(1000);
+      expect(judgeMs).toBeLessThan(1000);
+    },
+  );
 });
