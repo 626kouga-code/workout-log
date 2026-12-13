@@ -8,6 +8,11 @@ import {
   type SerwistGlobalConfig,
 } from "serwist";
 import {
+  isCacheablePage,
+  offlinePageKey,
+  refreshOfflinePages,
+} from "@/lib/offline-page-cache";
+import {
   OFFLINE_FALLBACK_PAGE,
   OFFLINE_PAGE_CACHE,
   OFFLINE_PAGES,
@@ -18,6 +23,8 @@ import {
  * - 画面の JS・CSS などの静的ファイルは、最初に開いたときにまとめて保存しておく（事前キャッシュ）
  * - 記録画面・完了画面の HTML は、通信できればサーバーから取って保存し、
  *   圏外（または 3 秒応答がない）ときは保存しておいたものを出す（NetworkFirst）
+ * - 新しい版の Service Worker が有効になったら、保存した記録画面・完了画面の HTML を取り直す。
+ *   古い版の HTML は、古い版の JS（新しい版の事前キャッシュでは消える）を読み込もうとして動かないため（#75）
  * - それ以外の画面は今まで通りサーバーへ。圏外で取れなかったら、
  *   事前キャッシュした「オフラインです」の画面（/~offline）を代わりに出す（fallbacks）
  * src/app/serwist/[path]/route.ts がこのファイルを /serwist/sw.js にまとめて配る。
@@ -30,12 +37,6 @@ declare global {
 }
 
 declare const self: ServiceWorkerGlobalScope;
-
-/** クエリ（?id=…）を外したキー。どの ID でも同じ HTML を使う */
-function pageKey(url: string): string {
-  const parsed = new URL(url);
-  return parsed.origin + parsed.pathname;
-}
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -55,10 +56,12 @@ const serwist = new Serwist({
         networkTimeoutSeconds: 3,
         plugins: [
           {
-            cacheKeyWillBeUsed: async ({ request }) => pageKey(request.url),
+            // クエリ（?id=…）を外したキーにして、どの ID でも同じ HTML を使う
+            cacheKeyWillBeUsed: async ({ request }) =>
+              offlinePageKey(request.url),
             // ログイン画面へ飛ばされたときなどは保存しない
             cacheWillUpdate: async ({ response }) =>
-              response.ok && !response.redirected ? response : null,
+              isCacheablePage(response) ? response : null,
           },
         ],
       }),
@@ -82,3 +85,14 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// 新しい版が有効になったら、保存した画面を今の版で取り直す（Serwist の古い事前キャッシュの掃除とは別に動く）。
+// event.waitUntil で待たせない：有効化が終わるまで画面の通信が待たされ、公開直後の最初の画面が遅くなるため。
+// 途中で止められても、古い HTML は最初に消しているので壊れた画面は残らない
+self.addEventListener("activate", () => {
+  void refreshOfflinePages({
+    caches,
+    fetch: (input) => fetch(input),
+    origin: self.location.origin,
+  });
+});
