@@ -1,0 +1,127 @@
+# AWS の環境を作る（手動で実行する。docs/09_ci-cd.md・docs/13_aws-setup.md）
+# イメージを作って ECR に置き、CDK で WorkoutLogEnv を作る。公開 URL が分かったら、それを渡してもう一度 deploy する。
+# 環境がすでにあれば、イメージだけを入れ替える（DB は作り直さない）。
+name: aws-up
+
+on:
+  workflow_dispatch:
+    inputs:
+      restore:
+        description: 前回 aws-down で取ったスナップショットから DB を作る（環境がすでにあるときは無視する）
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write # OIDC で AWS に入る
+  contents: read
+
+# aws-up と aws-down を同時に動かさない
+concurrency:
+  group: aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+  STACK: WorkoutLogEnv
+  DB_INSTANCE: workout-log-db
+
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: イメージを作って ECR に置く（タグはコミットの SHA）
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/workout-log:${{ github.sha }}
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+
+      # infra のテストはルートの Vitest を使うが、deploy では要らないので infra だけ入れる
+      - run: npm ci
+        working-directory: infra
+
+      - name: 環境があるか調べ、作り方を決める
+        id: plan
+        env:
+          RESTORE: ${{ inputs.restore }}
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name "$STACK" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
+            # すでにある：作ったときの指定のまま、イメージだけを入れ替える
+            snapshot=$(output RestoredFrom)
+            [ "$snapshot" = "none" ] && snapshot=""
+            endpoint=$(output AppEndpoint)
+            echo "環境があるので、イメージだけを入れ替える"
+          else
+            snapshot=""
+            endpoint=""
+            if [ "$RESTORE" = "true" ]; then
+              snapshot=$(aws rds describe-db-snapshots --db-instance-identifier "$DB_INSTANCE" \
+                --snapshot-type manual \
+                --query "reverse(sort_by(DBSnapshots[?Status=='available'], &SnapshotCreateTime))[0].DBSnapshotIdentifier" \
+                --output text)
+              [ "$snapshot" = "None" ] && snapshot=""
+            fi
+            echo "新しく作る（復元するスナップショット：${snapshot:-なし}）"
+          fi
+          echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+          echo "endpoint=$endpoint" >> "$GITHUB_OUTPUT"
+
+      - name: 環境を作る・更新する
+        working-directory: infra
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          SENDER_EMAIL: ${{ vars.SES_SENDER_EMAIL }}
+          SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
+          ENDPOINT: ${{ steps.plan.outputs.endpoint }}
+        run: |
+          to_url() { case "$1" in "") echo "" ;; http*) echo "$1" ;; *) echo "https://$1" ;; esac; }
+          deploy() {
+            npx cdk deploy "$STACK" --exclusively --require-approval never \
+              --outputs-file outputs.json \
+              -c imageTag="$IMAGE_TAG" -c appUrl="$1" \
+              -c senderEmail="$SENDER_EMAIL" -c restoreSnapshot="$SNAPSHOT"
+          }
+          app_url=$(to_url "$ENDPOINT")
+          deploy "$app_url"
+          # 初めて作ったときは URL がまだ分からない。分かった URL を渡してもう一度（環境変数が変わるだけ）
+          new_url=$(to_url "$(jq -r ".$STACK.AppEndpoint" outputs.json)")
+          if [ "$new_url" != "$app_url" ]; then
+            deploy "$new_url"
+          fi
+          echo "APP_URL=$new_url" >> "$GITHUB_ENV"
+
+      - name: 動くまで待つ
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -sf "$APP_URL/api/health"; then
+              echo
+              echo "### 公開 URL: $APP_URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "10 分待っても /api/health が ok にならない" >&2
+          exit 1

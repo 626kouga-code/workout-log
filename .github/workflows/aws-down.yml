@@ -1,0 +1,81 @@
+# AWS の環境を消す（手動で実行する。docs/09_ci-cd.md・docs/13_aws-setup.md）
+# WorkoutLogEnv を消す。DB は消す前に最終スナップショットが取られ、次の aws-up で復元できる。
+# 常に残す WorkoutLogBase（ECR・S3・通知・予算アラート）は消さない。
+name: aws-down
+
+on:
+  workflow_dispatch:
+    inputs:
+      delete_images:
+        description: S3 に置いた画像も消す
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write # OIDC で AWS に入る
+  contents: read
+
+# aws-up と aws-down を同時に動かさない
+concurrency:
+  group: aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+  STACK: WorkoutLogEnv
+  DB_INSTANCE: workout-log-db
+  # 残しておくスナップショットの数（docs/10_operations.md）
+  KEEP_SNAPSHOTS: 2
+
+jobs:
+  down:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+
+      - run: npm ci
+        working-directory: infra
+
+      - name: 環境を消す（DB の最終スナップショットが取られる）
+        working-directory: infra
+        run: npx cdk destroy "$STACK" --exclusively --force
+
+      - name: 古いスナップショットを消す（新しいものを残す）
+        run: |
+          old=$(aws rds describe-db-snapshots --db-instance-identifier "$DB_INSTANCE" \
+            --snapshot-type manual \
+            --query "reverse(sort_by(DBSnapshots[?Status=='available'], &SnapshotCreateTime))[].DBSnapshotIdentifier" \
+            --output text | tr '\t' '\n' | tail -n +$((KEEP_SNAPSHOTS + 1)))
+          for id in $old; do
+            echo "消す：$id"
+            aws rds delete-db-snapshot --db-snapshot-identifier "$id" >/dev/null
+          done
+
+      - name: 画像を消す
+        if: inputs.delete_images
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          aws s3 rm "s3://workout-log-images-$account-$AWS_REGION" --recursive
+
+      - name: まとめ
+        run: |
+          {
+            echo "### 環境を消した"
+            echo "残っているスナップショット："
+            aws rds describe-db-snapshots --db-instance-identifier "$DB_INSTANCE" \
+              --snapshot-type manual --query 'DBSnapshots[].DBSnapshotIdentifier' --output text
+          } >> "$GITHUB_STEP_SUMMARY"

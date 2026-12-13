@@ -1,0 +1,22 @@
+{
+  "name": "workout-log-infra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node ../scripts/vitest.mjs run",
+    "synth": "cdk synth",
+    "cdk": "cdk"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "aws-cdk": "^2.1150.0",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3"
+  }
+}

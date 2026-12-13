@@ -27,7 +27,7 @@ Next.js のフルスタック構成のため、SNSアプリのような「フロ
 | | `GET /api/timeline/home/new-count?since=<id>` `GET /api/timeline/explore/new-count?since=<id>` | 新着件数（`since` より新しい、自分以外の投稿の数。未ログインなら全員分。ホームはフォロー中のユーザーだけ。30 秒ごとに取得する。F-57）。`{ count }` |
 | 投稿 | `GET /api/users/[handle]/posts?cursor=&limit=20` | プロフィールの投稿一覧の続き（ログイン不要）。形はタイムラインと同じ `{ items, nextCursor }` |
 | 記録 | `GET /api/workouts?cursor=&exerciseId=&bodyPart=` | 履歴リストの続き（本人のみ） |
-| 画像 | `POST /api/uploads/post-images`（multipart の `file`、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す（201 `{ id, width, height }`）。メールアドレスの確認が必要。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する（定期実行の仕組みがないので、アップロードの応答のあとに `after()` で全ユーザー分から最大 50 件、主キーで消す。本番は S3 のライフサイクルルールも併用） |
+| 画像 | `POST /api/uploads/post-images`（multipart の `file`、1 枚ずつ） | 画像を検証・変換して S3 に保存し、一時的な画像 ID を返す（201 `{ id, width, height }`）。メールアドレスの確認が必要。投稿作成時にその ID を指定する。24 時間以内に投稿に使われなかった画像は削除する（定期実行の仕組みがないので、アップロードの応答のあとに `after()` で全ユーザー分から最大 50 件、主キーで消す。画像のキーでは使われているかを見分けられないので、S3 のライフサイクルルールでは消さない） |
 | | `GET /api/images/[id]?size=thumb|display` | 画像の表示。画面にはこの変わらない URL を書き、開かれたら署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: private, max-age=300`）。投稿前の画像は本人だけ、投稿済みは投稿と同じく誰でも（未ログインでも）見られる。それ以外は 404 |
 | | `POST /api/uploads/avatar`（multipart の `file` と `crop`） | アイコン画像のアップロード（F-71）。`crop` は切り抜く正方形の範囲 `{ x, y, size }`（向きを補正した画像に対する割合 0〜1。`size` は短い辺に対する一辺の長さ）。サーバーで切り抜いて 400×400 の WebP にし、すぐ自分のアイコンにする（古いファイルは消す）。プロフィール編集なので、メールアドレスが未確認でもできる。200 `{ avatarUrl }` |
 | | `GET /api/avatars/[userId]?v=<画像ID>` | アイコンの表示。誰でも（未ログインでも）見られる。署名付き URL（期限 1 時間）へ 302 で転送する（`Cache-Control: public, max-age=300`）。アイコンを変えると `v` が変わる。アイコンが無ければ 404（画面は頭文字の丸を出す） |

@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     "next-env.d.ts",
+    // AWS CDK（infra/ は型チェックとテストで確かめる。docs/09_ci-cd.md）
+    "infra/cdk.out/**",
   ]),
 ]);
 

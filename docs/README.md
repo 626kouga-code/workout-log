@@ -22,5 +22,6 @@ Workout Log は、筋力トレーニング・運動の記録と、その成果�
 | [10_operations.md](10_operations.md) | ログ・監視・エラー通知、バックアップ |
 | [11_open-issues.md](11_open-issues.md) | 未決事項 |
 | [12_aws-architecture.md](12_aws-architecture.md) | AWS 構成（ECS Express Mode・RDS・S3・SES）、作成と削除、費用 |
+| [13_aws-setup.md](13_aws-setup.md) | AWS の準備（最初に 1 回だけ手元で行う手順） |
 
 開発のルール（Issue・ブランチ・PR）は、リポジトリ直下の [CLAUDE.md](../CLAUDE.md) にある。
