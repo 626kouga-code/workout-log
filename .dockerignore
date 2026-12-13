@@ -1,0 +1,17 @@
+# イメージに入れないもの（Dockerfile の COPY . . の対象から外す）
+.git
+.github
+node_modules
+.next
+src/generated
+.env
+.env.*
+coverage
+test-results
+playwright-report
+blob-report
+docs
+e2e
+infra
+cdk.out
+*.log

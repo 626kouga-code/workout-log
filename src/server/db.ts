@@ -1,14 +1,16 @@
 import "server-only";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "@/generated/prisma/client";
-import { toPoolConfig } from "./db-config";
+import { readSslCa, toPoolConfig } from "./db-config";
 
 function createPrismaClient() {
   const url = process.env.DATABASE_URL;
   if (!url) {
     throw new Error("DATABASE_URL が設定されていません（.env を確認）");
   }
-  return new PrismaClient({ adapter: new PrismaMariaDb(toPoolConfig(url)) });
+  return new PrismaClient({
+    adapter: new PrismaMariaDb(toPoolConfig(url, readSslCa())),
+  });
 }
 
 // 開発中はファイルを保存するたびにモジュールが読み直されるため、
