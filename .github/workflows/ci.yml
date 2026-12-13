@@ -112,6 +112,9 @@ jobs:
       - run: npm run build
       # 本番のコンテナイメージが作れることを確かめる（AWS に置くのは ARM 版。docs/09_ci-cd.md）
       - run: docker build -t workout-log:ci .
+      # 本番では node ユーザーで動くので、DB につなぐための証明書が読めるか確かめる
+      - name: イメージの中で証明書が読めるか確かめる
+        run: docker run --rm --entrypoint sh workout-log:ci -c 'test -r "$DB_SSL_CA"'
 
   e2e:
     name: e2e
