@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Workout Log のアプリアイコン：力こぶを作った腕。
+       maskable（端末に合わせて丸や角丸に切り抜かれる）でも欠けないよう、
+       絵は中心から半径 200px ほどの内側に収める -->
+  <rect width="512" height="512" fill="#171717"/>
+  <g transform="translate(4 -14)">
+    <g fill="#ffffff">
+      <!-- 腕（肩 → 力こぶ → 肘 → 前腕） -->
+      <path d="
+        M 128 404
+        L 128 330
+        C 130 270, 162 226, 214 222
+        C 262 218, 292 244, 302 276
+        L 300 214
+        L 362 200
+        L 380 360
+        C 384 392, 364 410, 334 410
+        L 150 410
+        C 138 410, 128 410, 128 404 Z"/>
+      <!-- 握りこぶし -->
+      <rect x="286" y="134" width="88" height="80" rx="30"/>
+    </g>
+    <!-- 力こぶの盛り上がりを示す線 -->
+    <g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round">
+      <path d="M 166 190 L 152 162"/>
+      <path d="M 212 178 L 212 146"/>
+      <path d="M 258 188 L 272 160"/>
+    </g>
+  </g>
+</svg>

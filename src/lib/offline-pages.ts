@@ -10,6 +10,9 @@ export const OFFLINE_PAGES = ["/workouts/current", "/workouts/summary"];
 
 export const RECORD_PAGE = "/workouts/current";
 
+/** 圏外でそれ以外の画面を開いたときに代わりに出す「オフラインです」の画面。ビルド時に保存しておく */
+export const OFFLINE_FALLBACK_PAGE = "/~offline";
+
 export function summaryPage(workoutId: string): string {
   return `/workouts/summary?id=${encodeURIComponent(workoutId)}`;
 }

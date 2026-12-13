@@ -69,6 +69,7 @@ beforeEach(async () => {
           previousRecords: [previous],
           routines: [],
           personalRecords: [],
+          settings: { keepScreenAwake: true },
         })
       : sync(input, init),
   );
@@ -311,6 +312,7 @@ describe("PR バッジ（F-33）", () => {
             previousRecords: [previous],
             routines: [],
             personalRecords: [bests],
+            settings: { keepScreenAwake: true },
           })
         : sync(input, init);
     });
@@ -337,6 +339,7 @@ describe("PR バッジ（F-33）", () => {
           previousRecords: [previous],
           routines: [],
           personalRecords: [],
+          settings: { keepScreenAwake: true },
         });
       }
       // 完了したセットの upsert を「最大重量の更新」と答える

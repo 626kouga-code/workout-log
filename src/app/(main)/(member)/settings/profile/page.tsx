@@ -42,12 +42,6 @@ async function Content() {
       <ProfileForm
         initial={{ displayName: profile.displayName, bio: profile.bio }}
       />
-      <Link
-        href="/settings/account"
-        className="mt-6 text-sm text-red-600 underline"
-      >
-        退会する
-      </Link>
     </>
   );
 }

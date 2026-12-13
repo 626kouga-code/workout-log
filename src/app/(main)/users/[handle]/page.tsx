@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { LogoutButton } from "@/components/auth/logout-button";
 import type { ViewerStatus } from "@/components/posts/like-button";
 import { Timeline } from "@/components/posts/timeline";
 import { Avatar } from "@/components/users/avatar";
@@ -70,12 +69,13 @@ async function Content({ params }: Pick<Props, "params">) {
           size={80}
           alt={`${profile.displayName}さんのアイコン`}
         />
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="text-xl font-bold break-words">
             {profile.displayName}
           </h1>
           <p className="text-sm text-neutral-500">@{profile.handle}</p>
         </div>
+        {profile.isMe && <SettingsLink />}
       </header>
       {profile.bio && (
         <p className="break-words whitespace-pre-wrap">{profile.bio}</p>
@@ -114,16 +114,12 @@ async function Content({ params }: Pick<Props, "params">) {
       </section>
 
       {profile.isMe && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/settings/profile"
-            className="flex min-h-11 items-center rounded-lg border border-neutral-300 px-4 text-sm font-bold hover:bg-neutral-50"
-          >
-            プロフィールを編集
-          </Link>
-          {/* 設定画面（#29）ができるまでの仮の置き場所 */}
-          <LogoutButton />
-        </div>
+        <Link
+          href="/settings/profile"
+          className="flex min-h-11 items-center rounded-lg border border-neutral-300 px-4 text-sm font-bold hover:bg-neutral-50"
+        >
+          プロフィールを編集
+        </Link>
       )}
 
       <section
@@ -141,6 +137,33 @@ async function Content({ params }: Pick<Props, "params">) {
         />
       </section>
     </>
+  );
+}
+
+/** 設定（S-44）を開く歯車のアイコン。自分のプロフィールの右上に出す */
+function SettingsLink() {
+  return (
+    <Link
+      href="/settings"
+      aria-label="設定"
+      title="設定"
+      className="flex size-11 shrink-0 items-center justify-center self-start rounded-full text-neutral-700 hover:bg-neutral-100"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </Link>
   );
 }
 

@@ -14,10 +14,12 @@ import {
 } from "@/lib/validation/account";
 import { HANDLE_PATTERN } from "@/lib/validation/auth";
 import { profileSchema, type ProfileInput } from "@/lib/validation/profile";
+import { settingsSchema, type Settings } from "@/lib/validation/settings";
 import { endSession, getCurrentUser } from "@/server/auth/session";
 import { deleteAccount } from "./account-service";
 import { follow, unfollow, type FollowState } from "./follow-service";
 import { updateProfile } from "./profile-service";
+import { updateSettings } from "./settings-service";
 
 /**
  * プロフィール編集（F-71）とフォロー・解除（F-72）。ログインが必要。
@@ -35,6 +37,25 @@ export async function updateProfileAction(
   try {
     await updateProfile(user.id, parsed.data);
     refresh();
+    return ok();
+  } catch (error) {
+    return fromError(error);
+  }
+}
+
+/**
+ * 設定を変える（S-44、updateSettings）。画面はスイッチをその場で切り替えるので取り直さない。
+ * 記録画面は圏外でも使うため、画面側で端末（localStorage）の写しも書き換える。
+ */
+export async function updateSettingsAction(
+  input: Settings,
+): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return fail("UNAUTHORIZED");
+  const parsed = settingsSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  try {
+    await updateSettings(user.id, parsed.data);
     return ok();
   } catch (error) {
     return fromError(error);
