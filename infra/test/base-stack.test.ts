@@ -32,7 +32,7 @@ describe("WorkoutLogBase", () => {
               StringEquals: {
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
                 "token.actions.githubusercontent.com:sub":
-                  "repo:626kouga-code/workout-log:ref:refs/heads/main",
+                  "repo:626kouga-code@318127215/workout-log@1467692408:ref:refs/heads/main",
               },
             },
           }),

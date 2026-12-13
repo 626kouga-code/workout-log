@@ -69,6 +69,12 @@ npx cdk deploy WorkoutLogBase \
 
 ### 5. GitHub に変数とシークレットを設定する
 
+デプロイ用ロールは、GitHub が送る `sub`（どのリポジトリ・ブランチからか）が一致したときだけ使える。このリポジトリの `sub` は ID 入りの形式で、`infra/lib/config.ts` の `githubSubject` に書いてある。リポジトリを移したときなどは、次のコマンドの `sub_claim_prefix` に `:ref:refs/heads/main` を付けた値に直し、手順 3 をやり直す。
+
+```bash
+gh api repos/626kouga-code/workout-log/actions/oidc/customization/sub
+```
+
 リポジトリの Settings → Secrets and variables → Actions に次の 2 つを足す。アクセスキーは使わない。
 
 | 種類 | 名前 | 値 |
