@@ -17,8 +17,8 @@ test("退会：パスワードを入力して退会 → ログインできなく
   await expect(page).toHaveURL(/\/posts\/[0-9a-f-]{36}$/);
   const postUrl = page.url();
 
-  // プロフィール編集の下から退会画面へ
-  await page.goto("/settings/profile");
+  // 設定から退会画面へ
+  await page.goto("/settings");
   await page.getByRole("link", { name: "退会する" }).click();
   await expect(page).toHaveURL("/settings/account");
   await expect(

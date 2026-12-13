@@ -6,7 +6,7 @@ test("登録 → ログアウト → ログインして元の画面に戻る", a
   const user = await signUp(page);
 
   // ログアウトすると、セッションが消えてログイン画面へ
-  await page.goto("/profile");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "ログアウト" }).click();
   await expect(page).toHaveURL("/login");
 

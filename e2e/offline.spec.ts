@@ -76,6 +76,17 @@ test.describe("Service Worker を使う", () => {
       page.getByRole("region", { name: "ベンチプレス" }),
     ).toBeVisible();
 
+    // 記録画面以外は、圏外だと「オフラインです」の画面になる
+    await page.goto("/progress");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "オフラインです" }),
+    ).toBeVisible();
+    // そこから記録画面へは、圏外のまま戻れる
+    await page.getByRole("link", { name: "記録画面を開く" }).click();
+    await expect(
+      page.getByRole("region", { name: "ベンチプレス" }),
+    ).toBeVisible();
+
     // 通信を戻してほかの画面へ行くと、「記録中」のバーから記録画面に戻れる
     await context.setOffline(false);
     await page.goto("/exercises");

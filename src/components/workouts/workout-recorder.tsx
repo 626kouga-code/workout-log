@@ -16,6 +16,7 @@ import {
   updateNote,
   updateSet,
 } from "@/client/workouts/actions";
+import { useWakeLock } from "@/client/settings/use-wake-lock";
 import { unlockAlertSound } from "@/client/timer/alert";
 import { startTimer } from "@/client/timer/timer-store";
 import { localDb } from "@/client/workouts/local-db";
@@ -47,6 +48,8 @@ export function WorkoutRecorder({ userId }: { userId: string }) {
     async () => (await findInProgressWorkout()) ?? null,
     [],
   );
+  // 記録中は画面を消さない（設定で切り替えられる。docs/03「PWA」）
+  useWakeLock(Boolean(inProgress));
   // 終了した直後は「記録中」ではなくなるが、完了画面へ移るまでは表示を続ける
   const [finishingId, setFinishingId] = useState<string | null>(null);
   const workoutId = finishingId ?? inProgress?.id;

@@ -13,11 +13,8 @@ export const metadata: Metadata = { title: "退会" };
 export default function DeleteAccountPage() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col items-start gap-6 px-4 py-6">
-      <Link
-        href="/settings/profile"
-        className="text-sm text-blue-600 underline"
-      >
-        ← プロフィール編集
+      <Link href="/settings" className="text-sm text-blue-600 underline">
+        ← 設定
       </Link>
       <h1 className="text-xl font-bold">退会</h1>
       <section

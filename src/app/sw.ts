@@ -2,18 +2,24 @@
 /// <reference lib="webworker" />
 import {
   NetworkFirst,
+  NetworkOnly,
   Serwist,
   type PrecacheEntry,
   type SerwistGlobalConfig,
 } from "serwist";
-import { OFFLINE_PAGE_CACHE, OFFLINE_PAGES } from "@/lib/offline-pages";
+import {
+  OFFLINE_FALLBACK_PAGE,
+  OFFLINE_PAGE_CACHE,
+  OFFLINE_PAGES,
+} from "@/lib/offline-pages";
 
 /**
  * Service Worker（Serwist）。ブラウザの裏で動き、通信を仲立ちする。
  * - 画面の JS・CSS などの静的ファイルは、最初に開いたときにまとめて保存しておく（事前キャッシュ）
  * - 記録画面・完了画面の HTML は、通信できればサーバーから取って保存し、
  *   圏外（または 3 秒応答がない）ときは保存しておいたものを出す（NetworkFirst）
- * - それ以外の画面は今まで通りサーバーへ（圏外時の「オフラインです」表示は #29）
+ * - それ以外の画面は今まで通りサーバーへ。圏外で取れなかったら、
+ *   事前キャッシュした「オフラインです」の画面（/~offline）を代わりに出す（fallbacks）
  * src/app/serwist/[path]/route.ts がこのファイルを /serwist/sw.js にまとめて配る。
  */
 
@@ -57,7 +63,22 @@ const serwist = new Serwist({
         ],
       }),
     },
+    {
+      // それ以外の画面の移動。保存はしないが、圏外で失敗したときに fallbacks を効かせるために通す
+      // （fallbacks は runtimeCaching に書いた経路にしか効かない）
+      matcher: ({ request, sameOrigin }) =>
+        sameOrigin && request.mode === "navigate",
+      handler: new NetworkOnly(),
+    },
   ],
+  fallbacks: {
+    entries: [
+      {
+        url: OFFLINE_FALLBACK_PAGE,
+        matcher: ({ request }) => request.destination === "document",
+      },
+    ],
+  },
 });
 
 serwist.addEventListeners();
