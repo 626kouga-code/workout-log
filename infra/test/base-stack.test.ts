@@ -1,0 +1,88 @@
+import { App } from "aws-cdk-lib";
+import { Match, Template } from "aws-cdk-lib/assertions";
+import { describe, expect, it } from "vitest";
+import { BaseStack } from "../lib/base-stack.js";
+
+function synth(emails: boolean) {
+  const app = new App();
+  const stack = new BaseStack(app, "Base", {
+    env: { region: "ap-northeast-1" },
+    ...(emails
+      ? {
+          alertEmail: "alert@example.com",
+          senderEmail: "sender@example.com",
+          recipientEmails: ["friend@example.com"],
+        }
+      : {}),
+  });
+  return Template.fromStack(stack);
+}
+
+const template = synth(true);
+
+describe("WorkoutLogBase", () => {
+  it("GitHub Actions のロールは、このリポジトリの main ブランチからだけ使える", () => {
+    template.hasResourceProperties("AWS::IAM::Role", {
+      RoleName: "workout-log-github-deploy",
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Action: "sts:AssumeRoleWithWebIdentity",
+            Condition: {
+              StringEquals: {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub":
+                  "repo:626kouga-code/workout-log:ref:refs/heads/main",
+              },
+            },
+          }),
+        ],
+      },
+    });
+  });
+
+  it("画像のバケットは非公開で、環境を消しても残す", () => {
+    template.hasResource("AWS::S3::Bucket", {
+      DeletionPolicy: "Retain",
+      Properties: Match.objectLike({
+        PublicAccessBlockConfiguration: {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        },
+      }),
+    });
+  });
+
+  it("イメージは 5 つだけ残す", () => {
+    const [repo] = Object.values(
+      template.findResources("AWS::ECR::Repository"),
+    );
+    const policy = JSON.parse(
+      repo.Properties.LifecyclePolicy.LifecyclePolicyText,
+    );
+    expect(policy.rules[0].selection).toMatchObject({
+      countType: "imageCountMoreThan",
+      countNumber: 5,
+    });
+  });
+
+  it("月 10 ドルの予算アラートと、SES の送信元・送信先の確認を作る", () => {
+    template.hasResourceProperties("AWS::Budgets::Budget", {
+      Budget: Match.objectLike({
+        BudgetLimit: { Amount: 10, Unit: "USD" },
+        TimeUnit: "MONTHLY",
+      }),
+    });
+    template.resourceCountIs("AWS::SES::EmailIdentity", 2);
+    template.resourceCountIs("AWS::SNS::Subscription", 1);
+  });
+
+  it("メールアドレスを渡さなければ、メールに関わるものは作らない", () => {
+    const bare = synth(false);
+    bare.resourceCountIs("AWS::Budgets::Budget", 0);
+    bare.resourceCountIs("AWS::SES::EmailIdentity", 0);
+    bare.resourceCountIs("AWS::SNS::Subscription", 0);
+  });
+});

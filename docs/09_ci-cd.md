@@ -18,7 +18,7 @@ GitHub Actions を使う。
 
 | ジョブ | 内容 | コマンド |
 | --- | --- | --- |
-| `lint` | 静的解析（ESLint）、型チェック、書式（Prettier） | `npm run lint`、`npm run typecheck`、`npm run format:check` |
+| `lint` | 静的解析（ESLint）、型チェック、書式（Prettier）、ワークフローの書き方（actionlint）、AWS の構成（`infra/` の型チェックとテスト） | `npm run lint`、`npm run typecheck`、`npm run format:check`、`actionlint`、`infra` で `npm run typecheck`・`npm test` |
 | `test` | 単体・結合・画面のテスト（MySQL をサービスコンテナで起動する） | `npx prisma migrate deploy`、`npx prisma db seed`、`npm test` |
 | `build` | 本番ビルドと、コンテナイメージのビルド | `npm run build`、`docker build` |
 | `e2e` | Playwright の E2E テスト（MySQL・S3Mock・Mailpit を起動し、本番ビルドに対して流す） | `npm run test:e2e` |
@@ -39,11 +39,14 @@ GitHub Actions を使う。
 
 | ワークフロー | 内容 |
 | --- | --- |
-| `aws-up` | ① AWS CDK で環境（ネットワーク・RDS・S3・ECR など）を作る → ② コンテナイメージを作って ECR に置く → ③ ECS Express Mode のサービスを作る・更新する → ④ 公開 URL を出力する |
-| `aws-down` | ① RDS の最終スナップショットを取る → ② 環境を全部消す。S3 の画像を残すかどうかを入力で選べる |
+| `aws-up` | ① コンテナイメージを作って ECR に置く（タグはコミットの SHA） → ② 環境があるか調べる → ③ `cdk deploy WorkoutLogEnv`（VPC・RDS・Express Mode のサービスなど） → ④ 初めて作ったときは、出てきた公開 URL を渡してもう一度デプロイ → ⑤ `/api/health` が ok になるまで待ち、URL を Summary に出す |
+| `aws-down` | ① `cdk destroy WorkoutLogEnv`（RDS は最終スナップショットを取ってから消える） → ② スナップショットを新しい 2 つだけ残す → ③ 選んだら S3 の画像も消す |
 
-- `aws-up` には「前回のスナップショットから復元するか」を入力で選べるようにする
-- コンテナイメージは ARM（Graviton）向けに作る（Fargate の料金が安いため）
+- 入力：`aws-up` は「前回のスナップショットから復元するか」（既定は復元する）、`aws-down` は「画像も消すか」（既定は残す）
+- 環境があるときに `aws-up` を流すと、イメージだけを入れ替える（DB は作り直さない）
+- 2 つは同時に動かさない（`concurrency`）
+- 使う GitHub の変数（Settings → Secrets and variables → Actions → Variables）：`AWS_DEPLOY_ROLE_ARN`（デプロイ用ロール）、`SES_SENDER_EMAIL`（確認メールの送信元）。秘密の値はない
+- コンテナイメージは x86 で作る（[CPU の種類](12_aws-architecture.md#各サービスの役割と設定)）
 - データベースのマイグレーション（`prisma migrate deploy`）と初期データ（`prisma db seed`）は、コンテナの起動時に流す（`scripts/start.mjs`）。どちらも何度流しても同じ結果になる。失敗したらコンテナが止まり、ECS が起動し直す。ワークフローから DB（プライベートサブネット）へつなぐ経路を作らずに済む
 
 ### コンテナイメージ

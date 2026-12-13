@@ -166,6 +166,7 @@ Issue は 37 件、マージした PR は 34 件（Dependabot を含む）。
 | [10 運用](docs/10_operations.md) | ログ・監視・バックアップ |
 | [11 未決事項](docs/11_open-issues.md) | 決めきれていないこと |
 | [12 AWS 構成](docs/12_aws-architecture.md) | 構成図、作成と削除、費用 |
+| [13 AWS の準備](docs/13_aws-setup.md) | 最初に 1 回だけ手元で行う手順 |
 
 ## ローカルでの起動
 

@@ -1,0 +1,80 @@
+# AWS の準備（最初に 1 回だけ）
+
+[目次に戻る](README.md)
+
+AWS に環境を作る前に、手元から 1 回だけ行う手順。構成は [AWS 構成](12_aws-architecture.md)、環境を作る・消す手順は [CI/CD](09_ci-cd.md#cd手動デプロイ)。
+
+ここで作る `WorkoutLogBase` スタックは、環境を消しても残しておく（料金はほぼかからない）。メールアドレスは公開リポジトリに書かないよう、ファイルには置かず、コマンドの引数で渡す。
+
+## 必要なもの
+
+- AWS アカウント（ルートユーザーには MFA を設定し、普段は使わない）
+- 管理者の権限を持つユーザー（IAM Identity Center のユーザーなど）
+- AWS CLI v2、Node.js 24
+
+## 手順
+
+### 1. 手元から AWS に入る
+
+```bash
+aws login          # ブラウザが開くので、管理者のユーザーでサインインする
+aws sts get-caller-identity   # アカウント ID が出れば OK
+```
+
+リージョンを聞かれたら `ap-northeast-1`（東京）にする。
+
+### 2. CDK の準備（アカウントごとに 1 回）
+
+```bash
+cd infra
+npm ci
+npx cdk bootstrap aws://<アカウントID>/ap-northeast-1
+```
+
+CDK がデプロイに使うロールとバケット（`CDKToolkit` スタック）ができる。
+
+### 3. 常に残すスタックを作る
+
+```bash
+npx cdk deploy WorkoutLogBase \
+  -c alertEmail=<通知を受け取るアドレス> \
+  -c senderEmail=<確認メールの送信元アドレス> \
+  -c recipientEmails=<確認メールを送る相手のアドレス>,<…>
+```
+
+- `alertEmail`：予算アラート（月 $10 の 50% を超えた・月末に超えそう）と、監視のアラームの通知先
+- `senderEmail`：確認メールの From。SES で確認する
+- `recipientEmails`：SES がサンドボックスのあいだは、確認したアドレスにしか送れない。動作確認や発表で登録に使うアドレスを並べる（カンマ区切り）
+
+あとで送信先を足すときも、**3 つとも同じように渡して**流し直す（渡さなかったアドレスの確認は消える）。
+
+出力の `DeployRoleArn` を控えておく。
+
+### 4. 確認のメールを開く
+
+次のメールが届くので、それぞれのリンクを押す。
+
+- AWS Notifications の「Subscription Confirmation」（`alertEmail` 宛て）
+- Amazon Web Services の「Email Address Verification Request」（`senderEmail` と `recipientEmails` の各アドレス宛て）
+
+### 5. GitHub に変数を設定する
+
+リポジトリの Settings → Secrets and variables → Actions → **Variables** に次の 2 つを足す。どちらも秘密の値ではない（アクセスキーは使わない）。
+
+| 名前 | 値 |
+| --- | --- |
+| `AWS_DEPLOY_ROLE_ARN` | 手順 3 の出力の `DeployRoleArn` |
+| `SES_SENDER_EMAIL` | `senderEmail` と同じアドレス |
+
+## 環境を作る・消す
+
+GitHub の Actions → `aws-up` → Run workflow。終わると Summary に公開 URL が出る（20〜30 分）。
+
+使い終わったら Actions → `aws-down` → Run workflow。DB は最終スナップショットを取ってから消える。次の `aws-up` で「前回のスナップショットから復元する」を選ぶと、データが戻る。
+
+## 困ったとき
+
+- **`aws-up` が途中で失敗した**：CloudFormation のコンソールで `WorkoutLogEnv` のイベントを見て原因を調べる。スタックが `ROLLBACK_COMPLETE` のままだと作り直せないので、`aws-down` を流してから `aws-up` をやり直す
+- **アプリが起動しない**：CloudWatch Logs のロググループ `/workout-log/app` を見る。起動時のマイグレーションの失敗は `[start]` で始まる行に出る
+- **確認メールが届かない**：SES のコンソールで、送信元と送信先のアドレスが「Verified」になっているかを見る
+- **費用を確かめたい**：Billing の Cost Explorer。予算アラートのメールが来たら、環境の消し忘れがないか確かめる
