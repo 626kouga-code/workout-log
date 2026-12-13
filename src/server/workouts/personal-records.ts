@@ -8,6 +8,7 @@ import {
   type PersonalRecordType,
   type RecordSet,
 } from "@/lib/personal-records";
+import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 
 /** 自己ベストを更新したセット（同期の応答で返す。F-33） */
@@ -102,88 +103,101 @@ export async function judgePersonalRecords(
 export async function getCurrentBests(
   userId: string,
 ): Promise<ExerciseBests[]> {
-  const rows = await db.workoutSet.findMany({
-    where: {
-      completedAt: { not: null },
-      workoutExercise: {
-        workout: { userId, finishedAt: { not: null } },
-        exercise: { kind: { not: "CARDIO" } },
-      },
-    },
-    select: {
-      weightKg: true,
-      reps: true,
-      durationSeconds: true,
-      workoutExercise: {
-        select: { exerciseId: true, exercise: { select: { kind: true } } },
-      },
-    },
-  });
+  // 記録画面を開くたびに呼ぶので、3 年分（2 万セット）でも 1 秒以内に返すよう（非機能要件）、
+  // 入れ子の findMany ではなく JOIN 1 回でセットの値だけを取る（progress-service の getPersonalRecords と同じ）
+  const rows = await db.$queryRaw<
+    (SetValues & { exerciseId: string; kind: string })[]
+  >`
+    SELECT
+      we.exercise_id AS exerciseId,
+      e.kind AS kind,
+      CAST(s.weight_kg AS DOUBLE) AS weightKg,
+      s.reps AS reps,
+      s.duration_seconds AS durationSeconds
+    FROM workout_sets s
+    JOIN workout_exercises we ON we.id = s.workout_exercise_id
+    JOIN workouts w ON w.id = we.workout_id
+    JOIN exercises e ON e.id = we.exercise_id
+    WHERE w.user_id = ${userId}
+      AND w.finished_at IS NOT NULL
+      AND s.completed_at IS NOT NULL
+      AND e.kind <> 'CARDIO'`;
   const byExercise = new Map<string, ExerciseBests>();
   for (const row of rows) {
-    const { exerciseId } = row.workoutExercise;
-    const kind = row.workoutExercise.exercise.kind as ExerciseKind;
-    const current = byExercise.get(exerciseId) ?? {
-      exerciseId,
+    const kind = row.kind as ExerciseKind;
+    const current = byExercise.get(row.exerciseId) ?? {
+      exerciseId: row.exerciseId,
       kind,
       bests: emptyBests(),
     };
     current.bests = addSetToBests(current.bests, kind, toRecordSet(row));
-    byExercise.set(exerciseId, current);
+    byExercise.set(row.exerciseId, current);
   }
   return [...byExercise.values()];
 }
 
-/** 指定した種目の、本人の完了済みセット（ワークアウトの開始時刻つき）を種目ごとにまとめる */
+/**
+ * 指定した種目の、本人の完了済みセット（ワークアウトの開始時刻つき）を種目ごとにまとめる。
+ * 同期のたびに呼ぶので、getCurrentBests と同じく JOIN 1 回で取る
+ */
 async function loadCompletedSets(
   userId: string,
   exerciseIds: string[],
 ): Promise<Map<string, HistorySet[]>> {
-  const rows = await db.workoutSet.findMany({
-    where: {
-      completedAt: { not: null },
-      workoutExercise: {
-        exerciseId: { in: exerciseIds },
-        workout: { userId },
-      },
-    },
-    select: {
-      id: true,
-      weightKg: true,
-      reps: true,
-      durationSeconds: true,
-      workoutExercise: {
-        select: {
-          exerciseId: true,
-          workout: { select: { id: true, startedAt: true } },
-        },
-      },
-    },
-  });
+  const rows = await db.$queryRaw<
+    (SetValues & {
+      id: string;
+      exerciseId: string;
+      workoutId: string;
+      startedAt: Date;
+    })[]
+  >`
+    SELECT
+      s.id AS id,
+      we.exercise_id AS exerciseId,
+      w.id AS workoutId,
+      w.started_at AS startedAt,
+      CAST(s.weight_kg AS DOUBLE) AS weightKg,
+      s.reps AS reps,
+      s.duration_seconds AS durationSeconds
+    FROM workout_sets s
+    JOIN workout_exercises we ON we.id = s.workout_exercise_id
+    JOIN workouts w ON w.id = we.workout_id
+    WHERE w.user_id = ${userId}
+      AND s.completed_at IS NOT NULL
+      AND we.exercise_id IN (${Prisma.join(exerciseIds)})`;
   const byExercise = new Map<string, HistorySet[]>();
   for (const row of rows) {
-    const { exerciseId, workout } = row.workoutExercise;
-    const list = byExercise.get(exerciseId) ?? [];
+    const list = byExercise.get(row.exerciseId) ?? [];
     list.push({
       ...toRecordSet(row),
       id: row.id,
-      workoutId: workout.id,
-      startedAt: workout.startedAt,
+      workoutId: row.workoutId,
+      startedAt: row.startedAt,
     });
-    byExercise.set(exerciseId, list);
+    byExercise.set(row.exerciseId, list);
   }
   return byExercise;
 }
 
+/** SQL で取ったセットの値（重量は CAST で数値にしてある） */
+type SetValues = {
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+};
+
 function toRecordSet(row: {
-  weightKg: { toString(): string } | null;
+  weightKg: number | { toString(): string } | null;
   reps: number | null;
   durationSeconds: number | null;
 }): RecordSet {
   return {
-    // 重量は Decimal で返るので数値に直す
+    // findMany では重量が Decimal で返るので数値に直す（SQL で取った値は数値のまま）
     weightKg: row.weightKg === null ? null : Number(row.weightKg),
-    reps: row.reps,
-    durationSeconds: row.durationSeconds,
+    // SQL で取ると、MySQL の整数が BigInt で返ることがあるので数値にそろえる
+    reps: row.reps === null ? null : Number(row.reps),
+    durationSeconds:
+      row.durationSeconds === null ? null : Number(row.durationSeconds),
   };
 }
