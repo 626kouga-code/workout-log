@@ -33,6 +33,16 @@ npx cdk bootstrap aws://<アカウントID>/ap-northeast-1
 
 CDK がデプロイに使うロールとバケット（`CDKToolkit` スタック）ができる。
 
+GitHub Actions 用の OIDC プロバイダ（AWS が GitHub を信用するための登録）は、1 つのアカウントに 1 つしか作れないので、CDK では作らず、アカウントにあるものを使う。今のアカウントには SNSアプリが作ったものがある。ないアカウントでは、先に作っておく。
+
+```bash
+aws iam list-open-id-connect-providers   # token.actions.githubusercontent.com があれば作らなくてよい
+aws iam create-open-id-connect-provider \
+  --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com
+```
+
+SNSアプリの環境（Terraform の `persistent`）を片付けるときは、このプロバイダだけは消さずに残す。消すと、このアプリも GitHub から AWS に入れなくなる。
+
 ### 3. 常に残すスタックを作る
 
 ```bash

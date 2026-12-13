@@ -41,17 +41,17 @@ export class BaseStack extends Stack {
     }
 
     // --- GitHub Actions から AWS に入るためのロール（OIDC。長期のアクセスキーは使わない） ---
-    const github = new iam.OidcProviderNative(this, "GitHubOidc", {
-      url: "https://token.actions.githubusercontent.com",
-      clientIds: ["sts.amazonaws.com"],
-    });
+    // OIDC プロバイダ（AWS が GitHub を信用するための登録）は、1 つのアカウントに 1 つしか作れない。
+    // このアカウントには SNSアプリが作ったものがあるので、作らずに使う。ロールはアプリごとに分ける。
+    // プロバイダがないアカウントでは、先に CLI で作る（docs/13_aws-setup.md）
+    const githubOidcArn = `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`;
     const deployRole = new iam.Role(this, "DeployRole", {
       roleName: "workout-log-github-deploy",
       // 説明には日本語を使えない
       description:
         "Used by GitHub Actions (main branch) to create and delete the environment",
       maxSessionDuration: Duration.hours(2),
-      assumedBy: new iam.WebIdentityPrincipal(github.oidcProviderArn, {
+      assumedBy: new iam.WebIdentityPrincipal(githubOidcArn, {
         StringEquals: {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
           "token.actions.githubusercontent.com:sub": `repo:${NAMES.githubRepo}:ref:refs/heads/main`,
