@@ -97,7 +97,17 @@ GitHub の Actions → `aws-up` → Run workflow。終わると Summary に公�
 
 ## 困ったとき
 
-- **`aws-up` が途中で失敗した**：CloudFormation のコンソールで `WorkoutLogEnv` のイベントを見て原因を調べる。スタックが `ROLLBACK_COMPLETE` のままだと作り直せないので、`aws-down` を流してから `aws-up` をやり直す
-- **アプリが起動しない**：CloudWatch Logs のロググループ `/workout-log/app` を見る。起動時のマイグレーションの失敗は `[start]` で始まる行に出る
+- **`aws-up` が途中で失敗した**：CloudFormation のコンソールで `WorkoutLogEnv` のイベントを見て原因を調べる。スタックが `ROLLBACK_COMPLETE` のままだと作り直せないので、`aws-down` を流してから `aws-up` をやり直す。`aws-down` が終わる（スタックが消える）前に `aws-up` を流さない
+- **サービスの作成で失敗し、理由が分からない**：アプリが起動できないと、Express Mode は 15 分ほど起動を試してから `No rollback candidate was found` で失敗する。ロールバックでロググループも消えるので、ログが読めない。手元から失敗しても消さない設定で作ると、ログと ECS の停止理由が残る。調べ終わったら `cdk destroy` で消す
+
+  ```bash
+  cd infra
+  export AWS_REGION=ap-northeast-1
+  npx cdk deploy WorkoutLogEnv --exclusively --no-rollback --require-approval never \
+    -c imageTag=<ECR にあるタグ（コミットの SHA）> -c senderEmail=<送信元のアドレス>
+  npx cdk destroy WorkoutLogEnv --exclusively --force
+  ```
+- **アプリが起動しない**：CloudWatch Logs のロググループ `/workout-log/app` を見る。起動時のマイグレーションの失敗は `[start]` で始まる行に出る。`P1001: Can't reach database server` は、DB まで届かないときのほか、DB につなぐための証明書（`/app/certs`）が読めないときにも出る
 - **確認メールが届かない**：SES のコンソールで、送信元と送信先のアドレスが「Verified」になっているかを見る
+- **Windows の Git Bash から `aws` を使う**：`/workout-log/app` のような `/` で始まる引数が Windows のパスに書き換えられるので、`export MSYS_NO_PATHCONV=1` を付ける。ログに絵文字があると表示で止まるので、`export PYTHONUTF8=1` も付ける
 - **費用を確かめたい**：Billing の Cost Explorer。予算アラートのメールが来たら、環境の消し忘れがないか確かめる
